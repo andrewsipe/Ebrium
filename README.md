@@ -1,12 +1,12 @@
 # ebrium
 
-**Version 4.1.0**
+**Version 4.3.0**
 
 Normalize vertical metrics across a font family — one line box, outlines unchanged — without changing `unitsPerEm`. Text stays inside the box. A layer or swash may clip.
 
 Formerly **FontMetricsNormalizer**. The public name and CLI are **ebrium**.
 
-Typical pipeline: naming cleanup ([FontNameID](https://github.com/andrewsipe/FontNameID)) → structural tidy ([FontFixer](https://github.com/andrewsipe/FontFixer)) → **ebrium**.
+Typical pipeline: naming cleanup ([FontNameID](https://github.com/andrewsipe/FontNameID)) → structural tidy ([FontFixer](https://github.com/andrewsipe/FontFixer)) → **ebrium**. The full order is on FontCore's [run order](https://andrewsipe.github.io/FontCore/run-order.html) page.
 
 **Docs:** [Line box, reading a run, flags, and probe](https://www.andrewsipe.com/Ebrium/) · `ebrium --help`
 

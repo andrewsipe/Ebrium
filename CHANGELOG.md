@@ -20,10 +20,6 @@ FontCore 0.7.0 vendored (see `FontCore/VENDOR.md`).
 
 ### Changed
 - File collection follows one set of rules: macOS junk (`._*`, `__MACOSX`) and hidden files and folders are skipped, each real file is listed once (a symlink and its target are one file), and a path that does not exist gets a warning. Binary formats are the default; this tool asks for TTX where it handles it. TTX is read only with `--use-ttx`, as before.
-
-## [Unreleased]
-
-### Changed
 - Install and update instructions use `uv tool install` / `uv tool upgrade` (pipx is no longer mentioned).
 
 ## [4.0.4] - 2026-11-22
