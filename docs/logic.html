@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>How it thinks · ebrium</title>
+  <title>How it decides · ebrium</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Sora:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet" />
@@ -15,9 +15,9 @@
       <a class="brand" href="index.html">ebrium <span>docs</span></a>
       <nav class="nav" aria-label="Primary">
         <a href="index.html">Home</a>
-        <a href="concepts.html">Concepts</a>
-        <a href="logic.html" aria-current="page">How it thinks</a>
-        <a href="flags.html">Flags</a>
+        <a href="concepts.html">The ideas</a>
+        <a href="logic.html" aria-current="page">How it decides</a>
+        <a href="flags.html">Options</a>
         <a href="terminal.html">Reading a run</a>
         <a href="report.html">Reading probe</a>
       </nav>
@@ -27,8 +27,10 @@
 
   <main>
     <p class="meta">Pipeline</p>
-    <h1>How it thinks</h1>
-    <p class="lede">One command. Fonts are grouped by family name.</p>
+    <h1>How it decides</h1>
+    <p class="lede">
+      One command, and fonts are grouped by family name. Here's what happens between reading the fonts and writing them.
+    </p>
 
     <ol class="steps">
       <li>
@@ -41,7 +43,7 @@
       </li>
       <li>
         <span class="term">Plan</span>
-        Center capitals in the line box and grow to the span floor (<code>--span</code>, default 130) while staying centered. <code>--span 0</code> leaves each file's ascender and descender as they are. <code>--bbox-centered</code> keeps the family span and centers each file on its bounding box instead of the cap, so the styles do not share a baseline. Lower the bottom only when a measured descender needs it. A tall accent stays in Win. Short and Tall under one family name share that box, centered on the tallest cap. The line gap is 0 unless <code>--line-gap</code> says otherwise. Win is the outline extremes plus 2% on the core styles. A layer or swash keeps that Win and may clip. A script can widen it. See <a href="concepts.html">Concepts</a>.
+        Center capitals in the line box and grow to the span floor (<code>--span</code>, default 130) while staying centered. <code>--span 0</code> leaves each file's ascender and descender as they are. <code>--bbox-centered</code> keeps the family span and centers each file on its bounding box instead of the cap, so the styles do not share a baseline. Lower the bottom only when a measured descender needs it. A tall accent stays in Win. Short and Tall under one family name share that box, centered on the tallest cap. The line gap is 0 unless <code>--line-gap</code> says otherwise. Win is the outline extremes plus 2% on the core styles. A layer or swash keeps that Win and may clip. A script can widen it. See <a href="concepts.html">The ideas</a>.
       </li>
       <li>
         <span class="term">Apply</span>

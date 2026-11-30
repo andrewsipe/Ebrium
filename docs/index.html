@@ -16,9 +16,9 @@
       <a class="brand" href="index.html">ebrium <span>docs</span></a>
       <nav class="nav" aria-label="Primary">
         <a href="index.html" aria-current="page">Home</a>
-        <a href="concepts.html">Concepts</a>
-        <a href="logic.html">How it thinks</a>
-        <a href="flags.html">Flags</a>
+        <a href="concepts.html">The ideas</a>
+        <a href="logic.html">How it decides</a>
+        <a href="flags.html">Options</a>
         <a href="terminal.html">Reading a run</a>
         <a href="report.html">Reading probe</a>
       </nav>
@@ -27,54 +27,57 @@
   </header>
 
   <main>
-    <p class="meta">Documentation · v4.0.1</p>
-    <h1>Vertical metrics, family-wide</h1>
+    <p class="meta">Documentation · v4.3.0</p>
+    <h1>One line spacing for the whole family</h1>
     <p class="lede">
-      ebrium normalizes typo, <a href="https://learn.microsoft.com/en-us/typography/opentype/spec/hhea">hhea</a>, and Win metrics across a family so styles share a line box — without touching <a href="https://learn.microsoft.com/en-us/typography/opentype/spec/head#unitsPerEm"><code>unitsPerEm</code></a> or outlines. Text stays inside that box. A layer or swash may clip.
+      When a family's fonts come from different sources, their line spacing often disagrees: switch from Regular to Bold and the
+      text jumps, or accents get clipped at the top of a text box. <code>ebrium</code> measures every font in a family and gives
+      them all one shared, centered line box. The letters themselves are never changed.
     </p>
 
     <div class="callout warn">
-      <strong>In place.</strong> By default fonts are overwritten with no backup. Preview with <code>-n</code>. Use <code>probe</code> to read metrics without writing.
+      <strong>It saves over your fonts.</strong> Changes replace the originals, with no backup. Preview with <code>-n</code>,
+      or use <code>ebrium probe</code> to read the current spacing without changing anything.
     </div>
 
     <pre><code>uv tool install "git+https://github.com/andrewsipe/Ebrium.git"
-ebrium fonts/ -r -n</code></pre>
+ebrium -r -n fonts/     # preview one line box per family</code></pre>
 
-    <p>One command groups by family name.</p>
+    <h2>Common jobs</h2>
     <ul>
-      <li><code>ebrium fonts/ -r -n</code> — one centered line box per family</li>
-      <li><code>--no-cluster</code> — the same family, one box from the outline extremes so nothing clips</li>
-      <li><code>--bbox-centered</code> — keep that family's span, and center each file on its bounding box</li>
-      <li><code>--match "Family A,Family B"</code> — one box for family names that do not share text</li>
-      <li><code>--match "Family Short"</code> — one box for files whose name contains that key</li>
-      <li><code>ebrium probe</code> — read-only</li>
+      <li><code>ebrium -r fonts/</code> gives each family one centered line box.</li>
+      <li><code>--no-cluster</code> fits the very tallest and deepest marks, so nothing clips.</li>
+      <li><code>--bbox-centered</code> keeps the family's span and centers each file on its own outline.</li>
+      <li><code>--match "Family A,Family B"</code> shares one box between two family names.</li>
+      <li><code>ebrium probe -r fonts/</code> only reads.</li>
     </ul>
-    <p>A run rewrites a variable font's default instance only and leaves <a href="https://learn.microsoft.com/en-us/typography/opentype/spec/mvar">MVAR</a> and <a href="https://learn.microsoft.com/en-us/typography/opentype/spec/hvar">HVAR</a> alone. <code>probe</code> reads that default instance and does not write.</p>
+    <p>Fonts are grouped by family name, so run Ebrium last, once the names are final. For a variable font, the box is set at its default position, and the Windows clipping box covers every end of every axis.</p>
 
     <div class="card-grid">
       <a class="card" href="concepts.html">
-        <h2>Concepts</h2>
-        <p>Cap height, the shared line box, typo vs Win, layers and swashes.</p>
+        <h2>The ideas</h2>
+        <p>Cap height, the shared line box, and what happens to swash and layer fonts.</p>
       </a>
       <a class="card" href="terminal.html">
         <h2>Reading a run</h2>
-        <p>A before-and-after of the line box, and what the terminal is saying in those same numbers.</p>
+        <p>A before-and-after of the line box, and what the terminal output means.</p>
       </a>
       <a class="card" href="logic.html">
-        <h2>How it thinks</h2>
-        <p>Measure, separate a layer or swash from the core, plan one centered box, then apply.</p>
+        <h2>How it decides</h2>
+        <p>Measure, set aside the extras, plan one centered box, then write it.</p>
       </a>
       <a class="card" href="flags.html">
-        <h2>Flag reference</h2>
-        <p>What the command accepts: preview, span, line gap, bounding-box centering, pairing mismatched names, and the outline-extremes plan.</p>
+        <h2>Options</h2>
+        <p>Preview, span, line gap, centering, and pairing family names that don't match.</p>
       </a>
       <a class="card" href="report.html">
         <h2>Reading probe</h2>
-        <p>How to read <code>probe</code>: the driver, pull, and the metrics already on the font.</p>
+        <p>What <code>probe</code> reports, and the spacing already on each font.</p>
       </a>
     </div>
 
-    <p>CLI help stays the live source for wording: <code>ebrium --help</code>.</p>
+    <h2>Part of a set of font tools</h2>
+    <p>Ebrium is one of a few small tools for collecting and cleaning up fonts. The others turn web fonts back into installable ones, tidy filenames, rename and de-duplicate files, fix the names inside fonts, fix italic and bold settings, and even out line spacing. The <a href="https://andrewsipe.github.io/FontCore/run-order.html">run order</a> page lists them all and says which to run when.</p>
   </main>
 
   <footer class="site-footer">

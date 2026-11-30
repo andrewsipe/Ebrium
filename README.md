@@ -1,65 +1,71 @@
-# ebrium
+# Ebrium
 
-**Version 4.3.0**
+**Version 4.3.0** · [Docs](https://www.andrewsipe.com/Ebrium/)
 
-Normalize vertical metrics across a font family — one line box, outlines unchanged — without changing `unitsPerEm`. Text stays inside the box. A layer or swash may clip.
+When the fonts in a family come from different sources, or were made at different times, their line spacing often doesn't agree. Switch from Regular to Bold and the text jumps; accents get clipped at the top of a text box; one weight sits higher on the line than the others.
 
-Formerly **FontMetricsNormalizer**. The public name and CLI are **ebrium**.
+`ebrium` measures every font in a family and gives them all one shared, centered line spacing. It only changes the spacing settings: the letters themselves stay exactly as they are.
 
-Typical pipeline: naming cleanup ([FontNameID](https://github.com/andrewsipe/FontNameID)) → structural tidy ([FontFixer](https://github.com/andrewsipe/FontFixer)) → **ebrium**. The full order is on FontCore's [run order](https://andrewsipe.github.io/FontCore/run-order.html) page.
+## What it does
 
-**Docs:** [Line box, reading a run, flags, and probe](https://www.andrewsipe.com/Ebrium/) · `ebrium --help`
+- **Measures** the tallest and deepest parts of the letters: capitals, lowercase, ascenders, descenders and accented capitals.
+- **Shares** one line box across the main styles of each family, so switching weights doesn't move your text.
+- **Fits the extras.** Swash, layer and script fonts in the family follow the same box.
+- **Writes it so apps agree.** The same spacing is written to each of the settings Mac, Windows and web browsers read.
+
+Fonts are grouped by family name. Variable fonts are included too.
 
 ## Install
 
-Preferred: [uv](https://docs.astral.sh/uv/) (isolated CLI, easy upgrades):
+You need [uv](https://docs.astral.sh/uv/), a small tool that installs Python command-line apps:
 
 ```bash
 uv tool install "git+https://github.com/andrewsipe/Ebrium.git"
-# later: uv tool upgrade ebrium
 ```
 
-From a clone: `uv tool install --editable .` (edits take effect immediately).
+To update later, run `uv tool upgrade ebrium`.
 
-Requires Python 3.9+. Formats: TTF, OTF, WOFF, WOFF2 (`.ttx` with `--use-ttx`).
+## Try it safely
 
-Tests: `python -m unittest discover -s tests`
-
-## Quick start
-
-One command. Fonts are grouped by family name.
+Ebrium saves its changes over your original fonts, with no backup. Preview first, and work on copies:
 
 ```bash
-# Default: one centered line box per family
-ebrium /path/to/fonts -r -n
-
-# Outline extremes, so nothing clips
-ebrium /path/to/fonts -r --no-cluster
-
-# One box for two family names that do not already group
-ebrium /path/to/fonts -r --match "Family A,Family B"
-
-# Read-only metrics
-ebrium probe /path/to/fonts -r
+ebrium -r -n fonts/        # preview; changes nothing
+ebrium probe -r fonts/     # just read the current spacing
+ebrium -r fonts/           # apply
 ```
 
-Variable fonts are included at the default instance. `probe` does not write fonts. `-o` writes the table rows.
+Run it last, after the names are final, because it groups fonts by their family name.
 
-By default, matching fonts are **modified in place** (no backup). Use `-n` first. `probe` only reads.
+## Part of a set of font tools
 
-## What it does (in short)
+Ebrium is one of a few small tools for collecting and cleaning up fonts. Each does one job, and they're meant to run in this order:
 
-1. **Measures** cap height, x-height, ascenders, descenders, accented capitals, and bounds  
-2. **Shares** one centered line box across the core styles in a family  
-3. **Inherits** that box for a layer, swash, or script, while a color font with a color table copies one box across its files  
-4. **Applies** typo, hhea, a zero line gap, and `USE_TYPO_METRICS` when OS/2 version ≥ 4  
+| Tool | What it does |
+|---|---|
+| [FontCatalyst](https://github.com/andrewsipe/FontCatalyst) | Turns web fonts (WOFF, WOFF2) back into fonts you can install |
+| [Filename_Tools](https://github.com/andrewsipe/Filename_Tools) | Tidies filenames into one pattern |
+| [FileRenamer](https://github.com/andrewsipe/FileRenamer) | Renames font files from the names inside them, and sets aside duplicates |
+| [FontNameID](https://github.com/andrewsipe/FontNameID) | Fixes the names inside the fonts |
+| [FontFixer](https://github.com/andrewsipe/FontFixer) | Fixes italic, bold and other technical settings |
+| **Ebrium** | Evens out line spacing across a family |
 
-The family name is the group. Two names share a box with `--match`. Style words such as Caption or Display do not split the group.
+The [run order](https://andrewsipe.github.io/FontCore/run-order.html) page explains why. For variable fonts, [VarFontStudio](https://github.com/andrewsipe/VarFontStudio) is a Mac app for the step after these: planning instances and their names.
 
-For the line-box picture, how to read a run, every flag, and `probe`, use the [doc site](https://www.andrewsipe.com/Ebrium/).
+## Reference
 
-## Related
+```bash
+ebrium -r --no-cluster fonts/                      # fit the very tallest and deepest marks, so nothing clips
+ebrium -r --match "Family A,Family B" fonts/       # give two family names one shared box
+```
 
-- [FontFixer](https://github.com/andrewsipe/FontFixer) — OS/2, style, glyph, kern tidy-up  
-- [FontNameID](https://github.com/andrewsipe/FontNameID) — name-table editing  
-- [Changelog](CHANGELOG.md)
+- The box is written to the typo and hhea metrics, with a line gap of 0 and `USE_TYPO_METRICS` on (OS/2 version 4 or later). The Windows clipping box (`usWinAscent` and `usWinDescent`) covers the outlines, and for a variable font every end of every axis. `unitsPerEm` is never changed.
+- Style words such as Caption or Display don't split a family.
+- A color font with a color table copies one box across its files.
+- Works with TTF, OTF, WOFF and WOFF2, and TTX files with `--use-ttx`.
+
+The [docs site](https://www.andrewsipe.com/Ebrium/) explains the line box with pictures, how to read a run, and every option. `ebrium --help` lists the options too.
+
+## Development
+
+From a clone: `uv tool install --editable .`. Tests: `python -m unittest discover -s tests`. Ebrium was called FontMetricsNormalizer. Changes are listed in the [changelog](CHANGELOG.md).
