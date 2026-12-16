@@ -3,7 +3,7 @@
 ebrium ships a minimal copy of [FontCore](https://github.com/andrewsipe/FontCore)
 so it installs without the full library, a submodule, or a symlink.
 
-**Source:** FontCore 0.22.3 (`v0.22.3`)
+**Source:** FontCore 0.22.4 (`v0.22.4`)
 
 **Do not edit these files here.** Fix them in FontCore, then re-sync.
 
