@@ -63,14 +63,15 @@ class OneBoxTest(unittest.TestCase):
 
 
 class OrnamentNameAndShapeTest(unittest.TestCase):
-    def _font(self, pictures: bool) -> TTFont:
+    def _font(self, pictures: bool, accents: str = "") -> TTFont:
         """Letters: m and w are wide, i and j narrow, b d h k l tall. Pictures: the other way around."""
-        chars = "abdhijklmnorvwx" + "u"
+        chars = "abdehijklmnoruvwx" + accents
         fb = FontBuilder(1000, isTTF=True)
         fb.setupGlyphOrder([".notdef", *chars])
         fb.setupCharacterMap({ord(c): c for c in chars})
         width = {c: 800 if c in "mw" else 200 if c in "ijl" else 350 if c == "r" else 500 for c in chars}
         height = {c: 700 if c in "bdhkl" else 500 for c in chars}
+        height.update(dict.fromkeys(accents, 900))
         if pictures:
             width, height = {c: 1000 - w for c, w in width.items()}, {c: 1200 - h for c, h in height.items()}
         fb.setupGlyf({".notdef": _box(0, 0, 100, 100), **{c: _box(0, 0, width[c], height[c]) for c in chars}})
@@ -87,6 +88,13 @@ class OrnamentNameAndShapeTest(unittest.TestCase):
             self.assertTrue(is_ornament_font(pictures, name), name)
         for name in ("Probe Regular", "Probe Extra Bold", "Probe Iconic"):
             self.assertFalse(is_ornament_font(pictures, name), name)
+
+    def test_real_accented_letters_outrank_everything_else(self) -> None:
+        # Some makers mark swash letters as pictorial.
+        font = self._font(False, accents="éñüöà")
+        font["OS/2"].panose.bFamilyType = 5
+        self.assertFalse(is_ornament_font(font, "Probe Symbols"))
+        self.assertFalse(is_ornament_font(font, "Probe Icons"))
 
     def test_the_makers_own_mark_backs_up_the_name(self) -> None:
         font = self._font(False)
