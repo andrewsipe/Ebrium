@@ -9,7 +9,7 @@
   :root {
     --ink: #14171c; --soft: #4a515c; --paper: #eef1f4; --sheet: #fbfcfd; --rule: #c5ccd6;
     --accent: #1f6f68;
-    --now: #e13408; --one: #0ecb31; --today: #8a15c3;
+    --now: #e13408; --new: #0ecb31;
     font: 14px/1.45 "Sora", system-ui, sans-serif; color: var(--ink); background: var(--paper);
   }
   * { box-sizing: border-box; }
@@ -81,7 +81,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const PLANS = {now: "In the file now", one: "One box per family", today: "Ebrium today"};
+const PLANS = {now: "In the file now", new: "After Ebrium"};
 const EXT = /\.(ttf|otf|woff2?)$/i;
 const GUTTER = 84, PAD = 14;
 const seen = new Set(), pins = new Map();
@@ -194,7 +194,7 @@ function draw(fonts, key, onPin) {
 
 function summary(fonts, plans) {
   const letters = fonts.filter(f => !f.ornament), rest = fonts.length - letters.length;
-  const kept = !rest ? "" : letters.length ? ` ${rest} ornament ${rest > 1 ? "files are" : "file is"} not counted here.` : " Ornaments, so the one-box plan leaves the spacing as it is.";
+  const kept = !rest ? "" : letters.length ? ` ${rest} ornament ${rest > 1 ? "files are" : "file is"} not counted here.` : " Ornaments, so Ebrium leaves the spacing as it is.";
   const said = plans.map(p => describe(letters.length ? letters : fonts, p));
   return (plans.length > 1 && said[0] === said[1] ? `Both: ${said[0]}.` : plans.map((p, i) => `${PLANS[p]}: ${said[i]}.`).join(" ")) + kept;
 }
@@ -248,7 +248,7 @@ function render() {
     const at = [...document.querySelectorAll(".strip")].map(s => s.scrollLeft);
     const shown = $("differ").checked ? families.filter(differs) : families;
     $("main").replaceChildren(...shown.map(show));
-    if (!shown.length) $("main").append(el("p", `All ${families.length} families get the same line spacing from both.`));
+    if (!shown.length) $("main").append(el("p", `All ${families.length} families have the same line spacing in both.`));
     document.querySelectorAll(".strip").forEach((s, i) => s.scrollLeft = at[i] ?? 0);
   } else {
     $("main").replaceChildren();
@@ -260,7 +260,7 @@ function render() {
 
 function demo() {
   const sheet = svg($("demo"), "svg", {viewBox: "0 0 1000 190", role: "img", "aria-label": "Drop a font family here"});
-  for (const [plan, up, down] of [["now", 28, 146], ["one", 14, 170]]) {
+  for (const [plan, up, down] of [["now", 28, 146], ["new", 14, 170]]) {
     const r = svg(sheet, "rect", {x: 0, y: up, width: 1000, height: down - up, class: "band", "fill-opacity": .13});
     r.style.fill = color(plan);
     for (const v of [up, down]) svg(sheet, "line", {x1: 0, x2: 1000, y1: v, y2: v, stroke: color(plan), "stroke-width": 1.5});
@@ -319,7 +319,7 @@ $("files").onchange = e => { const files = [...e.target.files]; e.target.value =
 $("clear").onclick = () => enqueue(async () => { await fetch("/clear", {method: "POST"}); seen.clear(); pins.clear(); broken.clear(); document.fonts.clear(); await refresh(); });
 
 for (const id of ["a", "b"]) for (const [value, text] of Object.entries(PLANS)) $(id).append(new Option(text, value));
-$("a").value = "now"; $("b").value = "one";
+$("a").value = "now"; $("b").value = "new";
 for (const id of ["a", "b", "app", "gLetters", "gClip", "differ"]) $(id).onchange = render;
 $("mode").onchange = () => { pins.clear(); render(); }; // a pinned height means something else in the other view
 for (const id of ["text", "size"]) $(id).oninput = render;

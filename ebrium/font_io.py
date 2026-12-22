@@ -20,7 +20,10 @@ def _read_ttfont(path: str):
 
 
 def _get_upm(font: TTFont) -> int:
-    return int(font["head"].unitsPerEm)
+    upm = int(font["head"].unitsPerEm)
+    if upm <= 0:
+        raise ValueError("the font's em size is 0")
+    return upm
 
 
 def _get_best_cmap(font: TTFont) -> dict[int, str]:

@@ -217,7 +217,7 @@ def group_families(args, measures, specs: list[MatchSpec] | None):
         result[_claim_label(label, result)] = fresh
 
     if getattr(args, "grouping_mode", "family") == "conservative":
-        label = f"Found {cs.fmt_count(len(result))} family group(s) (--no-cluster, no clustering)"
+        label = f"Found {cs.fmt_count(len(result))} family group(s) (--no-cluster)"
     else:
         label = f"Found {cs.fmt_count(len(result))} family group(s)"
     cs.StatusIndicator("info").add_message(label).emit(console)

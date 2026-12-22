@@ -60,10 +60,10 @@ def confirm_or_exit(count: int) -> None:
             sys.exit(3)
 
 
-def report_changes(families, plans, args, forced_groups) -> bool:
+def report_changes(families, args, forced_groups) -> bool:
     """Report planned changes per family."""
     impacts = {
-        fam: analyze_family_impact(families[fam]) for fam in plans
+        fam: analyze_family_impact(families[fam]) for fam in families
     }
 
     def impact_rank(fam: str) -> tuple[int, str]:
@@ -77,11 +77,13 @@ def report_changes(families, plans, args, forced_groups) -> bool:
         return (3, fam)
 
     any_changes_needed = False
-    sorted_families = sorted(plans.items(), key=lambda item: impact_rank(item[0]))
-
-    for fam, (_fam_min, _fam_max, _fam_asc) in sorted_families:
-        group = families[fam]
-        typo_pct, span_pct, num_fonts, has_changes = impacts[fam]
+    for fam in sorted(families, key=impact_rank):
+        # Ornament files have no plan. The run has already named them.
+        group = [fm for fm in families[fam] if fm.target_win_asc is not None or fm.target_typo_asc is not None]
+        if not group:
+            continue
+        num_fonts = len(group)
+        typo_pct, span_pct, _count, has_changes = impacts[fam]
 
         family_label = f"[bold]{_escape_markup(fam)}[/bold]"
         if forced_groups and any(

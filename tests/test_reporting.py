@@ -33,10 +33,7 @@ def _bare(name: str, cap: int) -> FontMeasures:
 class FamilyCloseTest(unittest.TestCase):
     def test_unlike_styles_still_finish_the_family(self) -> None:
         group = [_bare("A", 400), _bare("B", 900)]
-        plans = build_plans(
-            {"Mixed": group}, MetricsConfig(), emit_review_report=False
-        )
-        self.assertIn("Mixed", plans)
+        build_plans({"Mixed": group}, MetricsConfig(), emit_review_report=False)
         self.assertEqual([fm.target_line_gap for fm in group], [0, 0])
         self.assertEqual(group[0].target_typo_asc, group[1].target_typo_asc)
         self.assertEqual(group[0].target_typo_desc, group[1].target_typo_desc)
@@ -48,7 +45,6 @@ class FamilyCloseTest(unittest.TestCase):
         text_a = _bare("TextA", 700)
         text_b = _bare("TextB", 1100)
         script = _bare("Script", 400)
-        script.is_script = True
         script.descender_min = -900
         script.min_y = -900
         group = [text_a, text_b, script]
@@ -102,7 +98,7 @@ class ReportGateTest(unittest.TestCase):
             return_value=(0.05, 0.0, 20, True),
         ):
             needed = report_changes(
-                {"Family": [fm]}, {"Family": (0.0, 0.0, 0.0)}, args, []
+                {"Family": [fm]}, args, []
             )
         self.assertTrue(needed)
 
@@ -117,7 +113,7 @@ class ReportGateTest(unittest.TestCase):
             return_value=(0.0, 0.0, 20, False),
         ):
             needed = report_changes(
-                {"Family": [fm]}, {"Family": (0.0, 0.0, 0.0)}, args, []
+                {"Family": [fm]}, args, []
             )
         self.assertFalse(needed)
 

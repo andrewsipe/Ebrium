@@ -14,7 +14,6 @@ if str(_root) not in sys.path:
 import FontCore.core_console_styles as cs
 from FontCore.core_console_styles import get_console
 from FontCore.core_file_collector import collect_font_files
-from FontCore.core_logging_config import Verbosity
 
 from . import application
 from . import config
@@ -135,14 +134,7 @@ def _run() -> None:
     cs.StatusIndicator("info").add_message(
         f"Measuring {cs.fmt_count(len(files))} file(s) for bounds and metrics"
     ).emit(console)
-    measures = measure_fonts(
-        files,
-        unicase_threshold=config.unicase_threshold,
-        script_span_threshold=config.script_span_threshold,
-        script_asymmetry_ratio=config.script_asymmetry_ratio,
-        exclusion_margin=config.optical_threshold / 2.0,
-        decorative_span_threshold=config.decorative_span_threshold,
-    )
+    measures = measure_fonts(files)
     # Each of these already printed its own error while measuring.
     unreadable = len(files) - len(measures)
 
@@ -157,20 +149,13 @@ def _run() -> None:
     families = group_families(args, measures, matched)
     cs.emit("", console=console)
 
-    # Map verbose count to Verbosity enum: 0=BRIEF, 1=VERBOSE, 2+=DEBUG
-    verbosity = (
-        Verbosity.DEBUG
-        if args.verbose >= 2
-        else (Verbosity.VERBOSE if args.verbose >= 1 else Verbosity.BRIEF)
-    )
-    family_plans = build_plans(
+    build_plans(
         families,
         config,
-        verbosity=verbosity,
         grouping_mode=getattr(args, "plan_mode", None) or args.grouping_mode,
     )
 
-    any_changes_needed = report_changes(families, family_plans, args, matched)
+    any_changes_needed = report_changes(families, args, matched)
 
     if not any_changes_needed:
         elapsed = time.time() - start_time

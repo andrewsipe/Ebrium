@@ -118,37 +118,10 @@ class MetricsConfig:
     # Keep the planned span, but place each file's ink bbox in the middle of it.
     bbox_centered: bool = False
     win_buffer: float = 0.02  # Internal: as fraction (0.02 = 2%)
-    optical_threshold: float = (
-        0.025  # 2.5% UPM for identical detection (validated optimal)
-    )
     top_margin: float = 0.25  # Internal: as fraction (0.25 = 25% of UPM)
-    # Clustering thresholds
-    max_span_ratio: float = (
-        1.5  # Pre-check rejection threshold (separate from decorative detection)
-    )
-    # Type detection thresholds (in order of specificity)
-    unicase_threshold: float = 0.05  # 5% UPM x-height ≈ cap-height
-    script_span_threshold: float = 2.0  # 2.0x span minimum for script
-    script_asymmetry_ratio: float = 1.2  # 1.2x descender-dominant
-    decorative_span_threshold: float = (
-        1.4  # 1.4x span minimum (changed from 1.3x to create gap with script)
-    )
-    # A sibling whose cap matches, but whose outlines pass the family's
-    # ink by this much of the em, keeps the base line box and may clip.
-    # Weight and italic differences stay under it. A shadow or swash clears it.
-    companion_ink_extra: float = 0.10
-    script_win_buffer_multiplier: float = (
-        1.5  # Buffer multiplier for script fonts (1.5x default)
-    )
+    # How much deeper than the family's usual descender a style may go and still lower the box, as a share of the em.
+    deep_descender: float = 0.10
     # Uniwidth detection
     uniwidth_consistency_threshold: float = (
         0.90  # 90% of sampled glyphs must have identical advance widths
     )
-
-    def exclusion_span(self, threshold: float) -> float:
-        """How far past a span line a font must be before it leaves the shared box.
-
-        Staying in is the cheap mistake. Leaving has to clear the line by
-        half the optical-match tolerance, not merely touch it.
-        """
-        return threshold + self.optical_threshold / 2.0

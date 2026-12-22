@@ -35,8 +35,8 @@
     <h2>Cap height (optical)</h2>
     <p>The measured height of capital letters used as the <strong>anchor</strong> for the shared line box. Styles in one family share that height. Cap height and x-height are taken from the outlines. Stored <code>sCapHeight</code> and <code>sxHeight</code> are used only when those glyphs are missing, and a run writes the outline measurements back when the OS/2 table is version 2 or newer. An older table cannot store those fields, so they are left alone.</p>
 
-    <h2>Core and outliers</h2>
-    <p>The core styles set one planned typo/hhea box. A layer or swash whose ink runs past a sibling keeps that box and may clip. A script keeps the line box, and Win can grow around the swashes. <code>--no-cluster</code> skips that plan and uses outline extremes for the line box instead.</p>
+    <h2>What shapes the box</h2>
+    <p>Every style in a family gets the same typo/hhea box. The full alphabets in the family shape it. Fractions, swashes and a style much deeper than the rest get the box without changing it. A file of ornaments, icons or frames has no capitals to center, so it keeps the spacing it has, and the run names it. <code>--no-cluster</code> skips that plan and uses the outline extremes of every file for the line box instead.</p>
 
     <h2 id="line-box">Typo / hhea vs Win</h2>
     <p>A default run makes the line box at least 130% of the em — 1300 units when the em is 1000 — and sets the line gap to 0. Baseline to baseline is then 1300. The before picture is a file that has not been through that run. The letters stay the same size, and the em stays 1000.</p>
@@ -90,7 +90,7 @@
 
     <ul>
       <li><a href="https://learn.microsoft.com/en-us/typography/opentype/spec/os2#sTypoAscender"><code>sTypoAscender</code></a> / <a href="https://learn.microsoft.com/en-us/typography/opentype/spec/os2#sTypoDescender"><code>sTypoDescender</code></a> / <a href="https://learn.microsoft.com/en-us/typography/opentype/spec/os2#sTypoLineGap"><code>sTypoLineGap</code></a> (OS/2) and matching <a href="https://learn.microsoft.com/en-us/typography/opentype/spec/hhea"><code>hhea</code></a> values define the line box many apps use when <a href="https://learn.microsoft.com/en-us/typography/opentype/spec/os2#fsSelection"><code>USE_TYPO_METRICS</code></a> is on (OS/2 v4+).</li>
-      <li><a href="https://learn.microsoft.com/en-us/typography/opentype/spec/os2#usWinAscent"><code>usWinAscent</code></a> / <a href="https://learn.microsoft.com/en-us/typography/opentype/spec/os2#usWinDescent"><code>usWinDescent</code></a> are clipping bounds. For the core styles, Win is the family’s outline extremes plus 2%, and it is never shorter than the line box. A layer or swash keeps that same Win and may clip. A script can widen Win.</li>
+      <li><a href="https://learn.microsoft.com/en-us/typography/opentype/spec/os2#usWinAscent"><code>usWinAscent</code></a> / <a href="https://learn.microsoft.com/en-us/typography/opentype/spec/os2#usWinDescent"><code>usWinDescent</code></a> are clipping bounds. Win is the family’s outline extremes plus 2%, and it is never shorter than the line box.</li>
       <li>The line gap is <strong>0</strong> unless you pass <code>--line-gap</code>. The same number is written to typo and hhea.</li>
     </ul>
 
@@ -100,10 +100,10 @@
       <li>Typo and hhea are the same numbers. That is the line box.</li>
       <li>Both line gaps are 0 unless you pass <code>--line-gap</code>. The box itself is the line spacing.</li>
       <li><code>USE_TYPO_METRICS</code> is set when OS/2 is version 4 or newer, so apps use that box instead of the Win values. An older table is not versioned here, and the run says the bit is not set.</li>
-      <li>Win is the clipping box. On the core styles it covers the outlines. A layer or swash keeps the core Win and may clip. A script can widen Win.</li>
+      <li>Win is the clipping box. It covers the outlines of every style in the family, swashes and shadows included.</li>
       <li>Styles in a family share one line box, so switching weight or italic does not change the line spacing of a paragraph.</li>
     </ul>
-    <p>Those guides set the line box by looking at the common letters and adjusting until the spacing looks right. ebrium replaces that step with a formula. The box starts at the measured cap height plus 25% of the em of headroom, with capitals centered in the box (<code>ascender − cap = |descender|</code>). If that span is under 130% of the em, it grows while staying centered. A measured descender can lower the bottom further. A tall accent does not raise the line box. Win on the core styles is the family’s outline extremes plus 2%, then raised again if the line box is taller, so the accent is covered there. If a descender needs more than 130%, the span is allowed to exceed the floor and the run flags it. A script can widen Win without pulling the family’s line box up to that extreme. A layer or swash keeps the core box, including Win, and the extra ink may clip.</p>
+    <p>Those guides set the line box by looking at the common letters and adjusting until the spacing looks right. ebrium replaces that step with a formula. The box starts at the measured cap height plus 25% of the em of headroom, with capitals centered in the box (<code>ascender − cap = |descender|</code>). If that span is under 130% of the em, it grows while staying centered. A measured descender can lower the bottom further. A tall accent does not raise the line box. Win is the family’s outline extremes plus 2%, then raised again if the line box is taller, so the accent is covered there. If a descender needs more than 130%, the span is allowed to exceed the floor and the run flags it. A swash or shadow can widen Win without pulling the family’s line box out to that extreme.</p>
     <p>The box is one set of numbers for the whole family, anchored on cap height. <a href="https://typedrawers.com/discussion/4554/on-vertical-metrics-in-the-context-of-a-biscript-tamil-and-latin-font">John Hudson’s note on Tamil and Latin</a> and the SIL guide both point out that two scripts in one file often want different line spacing, and OpenType still stores a single set. ebrium does not add a second one.</p>
     <p><a href="https://kltf.de/files/FontMetrics-kltf.pdf">Karsten Lücke’s font-metrics notes</a> are the history behind the older rule that the typo span had to equal the em. That rule is no longer in the spec, and the default 130% floor does not follow it.</p>
 
@@ -111,7 +111,7 @@
     <p><code>--span</code> (default 130) is the letter-span floor, as a percent of the em. 120 is tighter, 150 is looser. A measured descender can still lower that box. <code>0</code> leaves each file's ascender and descender as they are, and the line gap can still change. <code>--line-gap</code> (default 0) adds space between lines, also as a percent of the em. 5 is slightly looser.</p>
 
     <h2>Shared box</h2>
-    <p>A run gives the core styles in a family one line box. <code>--match "Family A,Family B"</code> puts two family names that do not share text onto that same box. Without a comma, <code>--match "Family Short"</code> is a key: every file whose family name or filename contains that phrase shares one box, and a later flag does not take those files. <code>probe</code> shows how far each file’s stored ascender would move to match it. <code>--no-cluster</code> replaces that plan with one box from the family’s outline extremes. <code>--bbox-centered</code> keeps the planned span and shifts each file so its bounding box sits in the middle. The styles no longer share a baseline.</p>
+    <p>A run gives every style in a family one line box. <code>--match "Family A,Family B"</code> puts two family names that do not share text onto that same box. Without a comma, <code>--match "Family Short"</code> is a key: every file whose family name or filename contains that phrase shares one box, and a later flag does not take those files. <code>probe</code> shows how far each file’s stored ascender would move to match it. <code>--no-cluster</code> replaces that plan with one box from the family’s outline extremes. <code>--bbox-centered</code> keeps the planned span and shifts each file so its bounding box sits in the middle. The styles no longer share a baseline.</p>
 
     <h2 id="assume">What the outlines decide</h2>
     <figure class="concept-legend">
@@ -132,7 +132,7 @@
         <div class="stage specimen-stage">
           <img src="decorative.svg?v=3" width="522" height="134" alt="A layered word. The face sits in the span and the shadow crosses it." />
         </div>
-        <p class="what">The face and the shadow share the span and the baseline. The shadow crosses the edge, and that ink may clip.</p>
+        <p class="what">The face and the shadow share the span and the baseline. The shadow crosses the edge, and Win covers it.</p>
       </article>
       <article class="mode">
         <p class="meta">height</p>
@@ -151,7 +151,6 @@
         <p class="what">One is unicase and one is not. The upper lines mark the cap and the x-height. Both sit on the baseline and share the span.</p>
       </article>
     </div>
-    <p>If the outlines miss a unicase and the name says unicase, the name is the fallback.</p>
 
     <h2>Family name</h2>
     <p>One family name is one line box. A name that adds Caption, Display or Subhead is a separate family. A variable font stays with its own family name, separate from the statics. <code>--match</code> is how you pair names that should share a box anyway.</p>

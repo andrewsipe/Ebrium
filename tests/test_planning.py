@@ -30,7 +30,7 @@ from fontTools.ttLib.tables._f_v_a_r import Axis, table__f_v_a_r
 from ebrium.application import apply_metrics
 from ebrium.config import MetricsConfig
 from ebrium.measurements import measure_fonts
-from ebrium.planning import build_plans, plan_typo_box
+from ebrium.planning import build_plans
 
 MVAR_SENTINEL = b"EBRIUM-MVAR-FIXTURE"
 HVAR_SENTINEL = b"EBRIUM-HVAR-FIXTURE"
@@ -179,32 +179,6 @@ class PlanningFixtureTest(unittest.TestCase):
             self.assertEqual(fm.x_height, 480)
             self.assertEqual(fm.cap_height, 700)
             self.assertEqual(fm.cap_optical, 700)
-
-    def test_plan_typo_box_centers_then_applies_floors(self) -> None:
-        asc, desc, exceeded = plan_typo_box(
-            upm=1000,
-            cap=700,
-            typo_asc_seed=950,
-            descender_min=-180,
-            accented_cap_max=None,
-            accented_cap_missing=True,
-            target_span_norm=1.3,
-        )
-        self.assertEqual((asc, desc), (1000, -300))
-        self.assertFalse(exceeded)
-
-        asc, desc, exceeded = plan_typo_box(
-            upm=1000,
-            cap=700,
-            typo_asc_seed=950,
-            descender_min=-400,
-            accented_cap_max=1100,
-            accented_cap_missing=False,
-            target_span_norm=1.3,
-        )
-        self.assertEqual(asc, 1000)
-        self.assertEqual(desc, -400)
-        self.assertTrue(exceeded)
 
     def test_ttx_round_trip_and_a_nameless_file_uses_its_stem(self) -> None:
         from ebrium.font_io import _read_ttfont

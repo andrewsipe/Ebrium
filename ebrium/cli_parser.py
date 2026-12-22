@@ -190,9 +190,12 @@ def build_parser() -> argparse.ArgumentParser:
     notes = [
         "The plan is cap height, centered, at least 130% of the em. "
         "A deeper descender can lower the bottom. A tall accent stays in Win.",
-        "A style whose outlines pass a sibling with the same cap keeps that sibling's box and may clip. "
+        "Every style in the family gets that box. Only full alphabets shape it, and a style much deeper "
+        "than the rest, such as a swash, does not lower it. "
         "The family name is the group. --match is how files that do not already group share one box.",
-        "--no-cluster skips that plan. The family shares one box set to its outline extremes, so nothing clips.",
+        "A file of ornaments, icons or frames keeps the spacing it has. The run names those files.",
+        "--no-cluster skips that plan. The family shares one box set to its outline extremes, so nothing clips. "
+        "Ornament files are included.",
         "--bbox-centered keeps that family span, then shifts each file so its "
         "bounding box sits in the middle. Cap height is no longer the center. "
         "Styles in the family will not share a baseline.",
@@ -266,7 +269,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     # Old spelling. Same destination, hidden from help.
     p.add_argument("--merge", action="append", dest="combine", help=argparse.SUPPRESS)
-    _add_general_args(g_gen, "verbose output; -vv for debug output")
+    _add_general_args(g_gen, "show each family's new box and how far its edges move")
     return p
 
 

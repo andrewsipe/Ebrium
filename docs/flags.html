@@ -40,16 +40,16 @@
         <tr><td><code>-y</code></td><td>Skip the confirmation.</td></tr>
         <tr><td><code>--span %</code></td><td>Letter-span floor (default 130). 0 keeps each file's current line spacing. Tighter 120, looser 150.</td></tr>
         <tr><td><code>--line-gap %</code></td><td>Extra space between lines (default 0). 5 is slightly looser.</td></tr>
-        <tr><td><code>--no-cluster</code></td><td>One box from the family's outline extremes, so nothing clips.</td></tr>
+        <tr><td><code>--no-cluster</code></td><td>One box from the family's outline extremes, ornament files included, so nothing clips.</td></tr>
         <tr><td><code>--bbox-centered</code></td><td>Keep the family's span. Center each file on its bounding box, so styles do not share a baseline.</td></tr>
         <tr><td><code>--match "Family A,Family B"</code></td><td>Join family names that do not share text. A filename form matches the spaced name: FamilyShort is Family Short.</td></tr>
         <tr><td><code>--match "Family Short"</code></td><td>No comma: a key. Files whose family name or filename contains that phrase share one line box.</td></tr>
         <tr><td><code>--match Text</code></td><td>A single word matches that word, including inside a compound, so Tall matches ExtraTall. The first --match keeps a file.</td></tr>
         <tr><td><code>ebrium probe fonts/ -r</code></td><td>Read the metrics. Write nothing.</td></tr>
-        <tr><td><code>ebrium view</code></td><td>Open a page in your browser and drop fonts on it. It draws the metrics in the files, the metrics a run would write, and a simpler plan with one box per family, any two at a time. The one-box plan leaves fonts of ornaments, icons or frames as they are. Nothing is written. A line gap is drawn below the line. Web browsers put half of it above.</td></tr>
+        <tr><td><code>ebrium view</code></td><td>Open a page in your browser and drop fonts on it. It draws the metrics in the files over the metrics a run would write. Nothing is written. A line gap is drawn below the line. Web browsers put half of it above.</td></tr>
       </tbody>
     </table>
-    <p>A style whose outlines pass a sibling with the same cap keeps that sibling’s box and may clip. The family name is what holds those styles on one box. <code>--match</code> pairs two names that should share it. A review at the end names anything worth a look, including an accent that sits past the line box and how much the line box would have moved if a script or layer had stayed in the core. The box is 130% of the em at minimum, capitals centered, with room above the caps. A deep descender can still lower the bottom.</p>
+    <p>Every style under one family name gets the same box. A file of ornaments, icons or frames has no capitals to center, so it keeps the spacing it has, and the run names it. <code>--match</code> pairs two names that should share it. A review at the end names anything worth a look, including accents or descenders that sit past the line box. The box is 130% of the em at minimum, capitals centered, with room above the caps. A deep descender can still lower the bottom.</p>
 
   </main>
 

@@ -1,4 +1,4 @@
-"""The one-box plan gives a family one box, and the view server only answers its own page."""
+"""A family gets one box, and the view server only answers its own page."""
 
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ from fontTools.ttLib import TTFont
 
 from ebrium.config import MetricsConfig
 from ebrium.models import FontMeasures
-from ebrium.one_box import plan_one_box
 from ebrium.ornaments import is_ornament_font
+from ebrium.planning import build_plans
 from ebrium.view import make_server
 from tests.test_probe import _box, _write_variable
 
@@ -30,7 +30,7 @@ def _style(cap: float, depth: float, *, top: float = 1.0, bottom: float = -0.3, 
 
 
 def _boxes(group):
-    plan_one_box(group, MetricsConfig())
+    build_plans({"Probe": group}, MetricsConfig(), emit_review_report=False)
     return [(fm.target_typo_asc / fm.upm, fm.target_typo_desc / fm.upm) for fm in group]
 
 
@@ -65,7 +65,7 @@ class OneBoxTest(unittest.TestCase):
     def test_ornaments_keep_their_metrics_and_do_not_shape_the_family(self) -> None:
         letters, ornaments = _style(0.7, -0.2), _style(1.4, -1.2, top=1.4, bottom=-1.2)
         ornaments.is_ornament = True
-        plan_one_box([letters, ornaments], MetricsConfig())
+        build_plans({"Probe": [letters, ornaments]}, MetricsConfig(), emit_review_report=False)
         self.assertIsNone(ornaments.target_typo_asc)
         self.assertIsNone(ornaments.target_win_asc)
         self.assertEqual(letters.target_typo_asc, 1000)
@@ -137,8 +137,8 @@ class ServerTest(unittest.TestCase):
         (font,) = family["fonts"]
         self.assertEqual((family["name"], font["file"]), ("Probe", "Probe.ttf"))
         self.assertEqual(font["boxes"]["now"], {"mac": [800, -200, 0], "windows": [700, -200, 100], "clip": [700, -200]})
-        self.assertEqual(font["boxes"]["one"]["windows"], font["boxes"]["one"]["mac"])
-        self.assertGreaterEqual(font["boxes"]["one"]["clip"][0], 1300)
+        self.assertEqual(font["boxes"]["new"]["windows"], font["boxes"]["new"]["mac"])
+        self.assertGreaterEqual(font["boxes"]["new"]["clip"][0], 1300)
         self.assertEqual(self._status("/clear", b""), 200)
         self.assertEqual(json.load(urllib.request.urlopen(self.url + "/families", timeout=30)), [])
 

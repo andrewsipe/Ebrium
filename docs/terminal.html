@@ -85,9 +85,8 @@
 
 <span class="hi"> INFO</span>       Found 1 family group(s)
 
-<span class="hi"> INFO</span>       Family: 'Example' — Core cluster: 2 fonts | UPM: 1000
-<span class="hi"> INFO</span>       Family: Example (2 fonts) — Major Normalization
-<span class="warn-line"> MAJOR</span>      UPM scaled by ~45.0%, increasing vertical height by 52.9% | linegap set to 0
+<span class="hi"> INFO</span>       Example — 2 styles matched, one shared plan
+<span class="warn-line"> MAJOR</span>      Line spacing grows by up to ~53%, gaps removed
 
 <span class="hi"> INPUT</span>      About to modify 2 file(s). Proceed? [y/N]: y
 
@@ -140,8 +139,8 @@ hhea table:
     </table>
 
     <h2>The summary line</h2>
-    <p><code>Family: Example (2 fonts)</code> is the group that shared a family name. <code>Core cluster: 2 fonts | UPM: 1000</code> means both styles were close enough in cap height to share one box. <code>1000</code> is the em. That number stays 1000.</p>
-    <p><code>UPM scaled by ~45.0%</code> is how far the box edges moved, added together, as a percent of the em. The top edge moves 235 units (985 − 750) and the bottom edge moves 215 units (315 − 100). 235 + 215 = 450, and 450 is 45% of 1000. When styles in the group move by different amounts, the printed figure is their average.</p>
+    <p><code>Example — 2 styles matched, one shared plan</code> is the family name, and how many fonts get the same box. Files of ornaments aren't counted. The run names them on their own line and leaves them as they are.</p>
+    <p><code>Line spacing grows by up to ~53%</code> compares the new box with the old one: 850 → 1300. When the styles change by different amounts, it is the figure for the style whose box edges moved the most.</p>
     <p><code>increasing vertical height by 52.9%</code> compares the new box with the old one. The box was 850 units tall (750 + 100) and is now 1300 (985 + 315). 1300 is 52.9% taller than 850. That 1300 is the default span floor: 130% of the em. The line gap is left out of that height.</p>
     <p><code>linegap set to 0</code> removes the warm band. Baseline-to-baseline distance is the box plus that gap: 850 + 600 = 1450 before, and 1300 + 0 = 1300 after.</p>
 
@@ -195,14 +194,13 @@ hhea table:
         </tr>
         <tr>
           <td><code>vertical span</code></td>
-          <td>Top plus bottom, with the line gap left out: 850 → 1300. <code>+45.0% UPM</code> is that 450-unit change divided by the em of 1000 — the same 45% as the summary, scored against the em again.</td>
+          <td>Top plus bottom, with the line gap left out: 850 → 1300. <code>+45.0% UPM</code> is that 450-unit change divided by the em of 1000 — the same 45% that <code>-v</code> shows.</td>
         </tr>
       </tbody>
     </table>
 
-    <h2>If you add <code>-v</code> or <code>-vv</code></h2>
-    <p><code>-v</code> adds the measured cap height to the cluster line. For this drawing the capitals are 670 units, so the line gains <code>(cap height ≈ 670/1000 = 0.670)</code>. That is the size of the letters. It is a separate number from the line box.</p>
-    <p><code>-vv</code> adds lines marked <code>DEBUG</code>. They name the step that is running: sorting styles into the cluster, building the shared plan, then checking that the clipping box covers the line box. The plan is the same without them.</p>
+    <h2>If you add <code>-v</code></h2>
+    <p><code>-v</code> adds the new box to the family line, <code>985 / -315</code>, and how far its edges moved. The top edge moves 235 units (985 − 750) and the bottom edge moves 215 (315 − 100). That is 450 together, or 45% of the em. The plan is the same without it.</p>
 
     <div class="callout">
       <strong>Preview first.</strong> <code>-n</code> prints the same file list with a dry-run marker and does not write. <code>probe</code> is a different printout — measured metrics and family pull, with no writes. See <a href="report.html">Reading probe</a>.

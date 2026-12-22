@@ -9,8 +9,8 @@ When the fonts in a family come from different sources, or were made at differen
 ## What it does
 
 - **Measures** the tallest and deepest parts of the letters: capitals, lowercase, ascenders, descenders and accented capitals.
-- **Shares** one line box across the main styles of each family, so switching weights doesn't move your text.
-- **Fits the extras.** Swash, layer and script fonts in the family follow the same box.
+- **Shares** one line box across every style of a family, so switching styles doesn't move your text.
+- **Keeps extras from taking over.** Swash, shadow and fraction fonts get the family's box, but they don't shape it. Fonts of ornaments, icons or frames keep the spacing they have, and the run names them.
 - **Writes it so apps agree.** The same spacing is written to each of the settings Mac, Windows and web browsers read.
 
 Fonts are grouped by family name. Variable fonts are included too.
@@ -64,7 +64,6 @@ ebrium -r --match "Family A,Family B" fonts/       # give two family names one s
 
 - The box is written to the typo and hhea metrics, with a line gap of 0 and `USE_TYPO_METRICS` on (OS/2 version 4 or later). The Windows clipping box (`usWinAscent` and `usWinDescent`) covers the outlines, and for a variable font every end of every axis. `unitsPerEm` is never changed.
 - A family name that adds Caption or Display counts as its own family. `--match` joins it to the others.
-- A color font with a color table copies one box across its files.
 - Works with TTF, OTF, WOFF and WOFF2, and TTX files with `--use-ttx`.
 
 The [docs site](https://www.andrewsipe.com/Ebrium/) explains the line box with pictures, how to read a run, and every option. `ebrium --help` lists the options too.

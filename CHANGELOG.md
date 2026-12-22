@@ -3,8 +3,15 @@
 ## [Unreleased]
 
 ### Added
-- `ebrium view` opens a page in your browser. Drop fonts or folders on it to see the metrics in the files drawn over the planned ones, with guides you can pin. Fonts stay on your computer and are not changed.
-- The page also shows a simpler plan: one box per family, always. It leaves fonts of ornaments, icons or frames as they are. A font counts as ornaments when its name and its shapes, or its name and the maker's own "pictorial" mark, agree. A font with real accented letters never counts. Files without a full alphabet, such as fractions or swashes, get the family's box but don't shape it. A run doesn't use this plan yet.
+- `ebrium view` opens a page in your browser. Drop fonts or folders on it to see the metrics in the files drawn over the ones Ebrium would write, with guides you can pin. Fonts stay on your computer and are not changed.
+
+### Changed
+- **A family always gets one box.** Every style shares it, centered on the tallest capital. Before, styles with different heights or depths could end up in two or more boxes, so the text jumped between them. Most families get the same numbers as before. About 1 in 12 change, usually by less than 5% of the em. If you add a style to a family you have already run, run the whole family again.
+- Only full alphabets shape the box. Fractions, swashes and a style much deeper than the rest get the box without changing it.
+- Fonts of ornaments, icons or frames keep the spacing they have, and the run names them. A font counts as ornaments when its name says so and its shapes, or the maker's own "pictorial" mark, agree. A font with real accented letters never counts. `--no-cluster` still includes every file.
+- The Win box covers the outlines of every style in the family. Swash and shadow files used to be allowed to clip.
+- The review names the files whose descenders sit past the line box. It no longer reports scripts, layers and unicase fonts, because they are not planned separately anymore.
+- `-vv` on a normal run does the same as `-v`. The extra debug lines described the old plan.
 
 ### Fixed
 - Previewing and then applying could give a variable font a Win box too small for its axis ends. A run also said "All families already normalized!" about a font in that state. Run Ebrium again to repair affected fonts.

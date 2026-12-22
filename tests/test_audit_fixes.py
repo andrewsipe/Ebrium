@@ -130,6 +130,24 @@ class AuditFixes(unittest.TestCase):
         self.assertGreaterEqual(_box(self.path)[0], 1300)
         self.assertGreaterEqual(_box(self.path)[3], 1300)
 
+    def test_an_ornament_file_is_named_and_left_alone(self) -> None:
+        def pictorial(font) -> None:
+            _rename("Probe")(font)
+            font["OS/2"].panose.bFamilyType = 5
+
+        ornaments = self.folder / "Probe-Ornaments.ttf"
+        _static(self.path, _rename("Probe"))
+        _static(ornaments, pictorial)
+        before = ornaments.read_bytes()
+        out = _run(self.folder, "-y")
+        self.assertIn("so the spacing stays as it is: Probe-Ornaments.ttf", out.stdout)
+        self.assertIn("1 style matched", out.stdout)
+        self.assertEqual(ornaments.read_bytes(), before)
+        self.assertNotEqual(_box(self.path), _box(ornaments))
+        self.assertIn("already normalized", _run(self.folder, "-y").stdout)
+        _run(self.folder, "-y", "--no-cluster")  # asked to fit everything, so it includes them
+        self.assertNotEqual(ornaments.read_bytes(), before)
+
     def test_symbol_name_records_still_name_the_family(self) -> None:
         for name in ("Probe-A.ttf", "Probe-B.ttf"):
             _static(self.folder / name, _rename("Probe Symbol", encoding=0))

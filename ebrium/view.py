@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import copy
 import io
 import json
 import tempfile
@@ -16,14 +15,12 @@ from urllib.parse import parse_qs, urlsplit
 
 import FontCore.core_console_styles as cs
 from FontCore.core_console_styles import get_console
+from FontCore.core_logging_config import Verbosity
 
 from .application import USE_TYPO_METRICS, planned_values
 from .config import MetricsConfig
 from .font_io import _read_ttfont
 from .measurements import measure_fonts
-from .models import FontMeasures
-from .one_box import plan_one_box
-from .ornaments import is_ornament_font
 from .planning import build_plans
 
 PORT = 8790
@@ -53,14 +50,12 @@ class Fonts:
                 os2, hhea = font["OS/2"], font["hhea"]
                 style = font["name"].getBestSubFamilyName() if "name" in font else None
                 variable = "fvar" in font
-                fm = measures[0]
-                fm.is_ornament = is_ornament_font(font, fm.family_name, style or "", path.stem)
             finally:
                 font.close()
         self.next_id += 1
         self.items.append({
             "id": self.next_id, "file": path.name, "style": style or path.stem, "variable": variable,
-            "fm": fm, "os2": os2, "hhea": hhea,
+            "fm": measures[0], "os2": os2, "hhea": hhea,
         })
         return self.next_id
 
@@ -72,20 +67,13 @@ class Fonts:
 
 
 def _family(name: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    config = MetricsConfig()
     items = sorted(items, key=lambda i: (i["fm"].is_ornament, i["os2"].usWidthClass, i["os2"].usWeightClass, i["os2"].fsSelection & 1, i["file"]))
-    # Planning marks the measurements it is given, so each plan gets its own copies.
-    today: list[FontMeasures] = [copy.copy(i["fm"]) for i in items]
-    one: list[FontMeasures] = [copy.copy(i["fm"]) for i in items]
-    with contextlib.redirect_stdout(io.StringIO()):
-        build_plans({name: today}, config, emit_review_report=False)
-    plan_one_box(one, config)
+    build_plans({name: [i["fm"] for i in items]}, MetricsConfig(), verbosity=Verbosity.QUIET)
 
     fonts = []
-    for item, a, b in zip(items, today, one):
-        fm, os2, hhea = item["fm"], item["os2"], item["hhea"]
-        now, by_today = planned_values(a, os2, hhea)
-        by_one = planned_values(b, os2, hhea)[1]
+    for item in items:
+        fm = item["fm"]
+        now, new = planned_values(fm, item["os2"], item["hhea"])
         fonts.append({
             "id": item["id"], "file": item["file"], "style": item["style"], "variable": item["variable"], "upm": fm.upm,
             "fixed": fm.line_box_moves, "ornament": fm.is_ornament,
@@ -93,7 +81,7 @@ def _family(name: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "cap": fm.cap_optical or fm.cap_height, "x": fm.x_height,
                 "up": fm.ascender_max, "down": fm.descender_min, "top": fm.max_y, "bottom": fm.min_y,
             },
-            "boxes": {"now": _boxes(now), "one": _boxes(by_one), "today": _boxes(by_today)},
+            "boxes": {"now": _boxes(now), "new": _boxes(new)},
         })
     return fonts
 

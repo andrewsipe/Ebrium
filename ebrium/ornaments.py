@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import re
 
-from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTFont
+
+from .font_io import _codepoint_bounds
 
 # Words that nearly always mean pictures.
 PICTURES = re.compile(
@@ -28,14 +29,7 @@ PANOSE_PICTORIAL = 5
 
 
 def _boxes(font: TTFont, chars: str) -> dict[str, tuple]:
-    cmap, glyphs, boxes = font.getBestCmap() or {}, font.getGlyphSet(), {}
-    for char in set(chars):
-        if ord(char) in cmap:
-            pen = BoundsPen(glyphs)
-            glyphs[cmap[ord(char)]].draw(pen)
-            if pen.bounds:
-                boxes[char] = pen.bounds
-    return boxes
+    return {char: box for char in set(chars) if (box := _codepoint_bounds(font, ord(char)))}
 
 
 def has_accented_letters(font: TTFont) -> bool:
