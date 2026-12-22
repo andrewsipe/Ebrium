@@ -1,6 +1,6 @@
 # Ebrium
 
-**Version 4.3.0** · [Docs](https://www.andrewsipe.com/Ebrium/)
+**Version 4.4.0** · [Docs](https://www.andrewsipe.com/Ebrium/)
 
 When the fonts in a family come from different sources, or were made at different times, their line spacing often doesn't agree. Switch from Regular to Bold and the text jumps; accents get clipped at the top of a text box; one weight sits higher on the line than the others.
 

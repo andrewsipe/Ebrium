@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [4.4.0] - 2026-12-22
 
 ### Added
 - `ebrium view` opens a page in your browser. Drop fonts or folders on it to see the metrics in the files drawn over the ones Ebrium would write, with guides you can pin. Fonts stay on your computer and are not changed.
