@@ -53,12 +53,16 @@ def scan_fonts(paths: Iterable[str], recursive: bool, include_ttx: bool) -> list
 
 def parse_args() -> argparse.Namespace:
     import sys
-    from .cli_parser import build_parser, build_probe_parser, finalize_args
+    from .cli_parser import build_parser, build_probe_parser, build_view_parser, finalize_args
 
     argv = sys.argv[1:]
     if argv and argv[0] == "probe":
         args = build_probe_parser().parse_args(argv[1:])
         args.mode = "probe"
+    elif argv and argv[0] == "view":
+        args = build_view_parser().parse_args(argv[1:])
+        args.mode = "view"
+        return args
     else:
         args = build_parser().parse_args(argv)
         args.mode = None
@@ -81,6 +85,12 @@ def main() -> None:
 def _run() -> None:
     start_time = time.time()
     args = parse_args()
+
+    if args.mode == "view":
+        from .view import run
+
+        run()
+        return
 
     if args.mode == "probe":
         source_paths = args.paths or ["."]

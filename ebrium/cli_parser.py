@@ -144,12 +144,31 @@ def build_probe_parser() -> argparse.ArgumentParser:
     _add_input_args(g_in)
     return p
 
+
+# ---------------------------------------------------------------- view
+
+def build_view_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="ebrium view",
+        allow_abbrev=False,
+        description="Open a page in your browser and drop fonts on it. It draws the line spacing they have now "
+        "over the spacing Ebrium would give them. Fonts stay on this computer, and your files are not changed.",
+        add_help=False,
+    )
+    _add_help(
+        p.add_argument_group("general"),
+        panel=False,  # fonts are not modified; no safety wording needed
+        footer=[docs_section(DOCS_URL)],
+    )
+    return p
+
+
 # ---------------------------------------------------------------- top level
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog=PROG,
-        usage="%(prog)s [options] [PATH ...]\n       %(prog)s probe [options] [PATH ...]",
+        usage="%(prog)s [options] [PATH ...]\n       %(prog)s probe [options] [PATH ...]\n       %(prog)s view",
         allow_abbrev=False,
         description=(
             "Give each family one centered line box. Outlines do not move. "
@@ -196,6 +215,7 @@ def build_parser() -> argparse.ArgumentParser:
             choices_section("commands", {
                 PROG: "write the centered line box",
                 f"{PROG} probe": "read metrics and write nothing",
+                f"{PROG} view": "see current and planned metrics drawn over your fonts, in a browser",
             }),
             examples_section(examples),
             notes_section(notes),

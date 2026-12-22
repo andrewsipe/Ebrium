@@ -1,0 +1,87 @@
+"""The one-box plan gives a family one box, and the view server only answers its own page."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from ebrium.config import MetricsConfig
+from ebrium.models import FontMeasures
+from ebrium.one_box import plan_one_box
+from ebrium.view import make_server
+from tests.test_probe import _write_variable
+
+
+def _style(cap: float, depth: float, *, top: float = 1.0, bottom: float = -0.3, upm: int = 1000) -> FontMeasures:
+    fm = FontMeasures("/tmp/Probe.ttf", upm)
+    fm.cap_height = fm.cap_optical = round(cap * upm)
+    fm.descender_min = round(depth * upm)
+    fm.max_y, fm.min_y = round(top * upm), round(bottom * upm)
+    return fm
+
+
+def _boxes(group):
+    plan_one_box(group, MetricsConfig())
+    return [(fm.target_typo_asc / fm.upm, fm.target_typo_desc / fm.upm) for fm in group]
+
+
+class OneBoxTest(unittest.TestCase):
+    def test_every_style_gets_the_same_box(self) -> None:
+        for group in (
+            [_style(0.7, -0.2), _style(0.7, -0.2, upm=2000)],
+            [_style(0.49, -0.13), _style(0.95, -0.35)],  # heights this far apart used to end in two boxes
+        ):
+            self.assertEqual(len(set(_boxes(group))), 1)
+
+    def test_the_capital_is_centered_in_at_least_130_percent(self) -> None:
+        self.assertEqual(_boxes([_style(0.7, -0.2)]), [(1.0, -0.3)])
+
+    def test_a_swash_does_not_deepen_the_box_and_still_fits_the_clipping_box(self) -> None:
+        swash = _style(0.7, -0.6, bottom=-0.7)
+        group = [_style(0.7, -0.2), _style(0.7, -0.2), swash]
+        self.assertEqual(set(_boxes(group)), {(1.0, -0.3)})
+        self.assertGreaterEqual(swash.target_win_desc, 700)
+
+
+class ServerTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.server = make_server(0)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def _status(self, path: str, data=None, **headers) -> int:
+        try:
+            return urllib.request.urlopen(urllib.request.Request(self.url + path, data, headers), timeout=30).status
+        except urllib.error.HTTPError as error:
+            return error.code
+
+    def test_a_dropped_font_comes_back_with_its_boxes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "Probe.ttf"
+            _write_variable(path, win_ascent=700, raise_top=600)
+            self.assertEqual(self._status("/font?name=..%2FProbe.ttf", path.read_bytes()), 200)
+        self.assertEqual(self._status("/font?name=Broken.ttf", b"not a font"), 422)
+        (family,) = json.load(urllib.request.urlopen(self.url + "/families", timeout=30))
+        (font,) = family["fonts"]
+        self.assertEqual((family["name"], font["file"]), ("Probe", "Probe.ttf"))
+        self.assertEqual(font["boxes"]["now"], {"mac": [800, -200, 0], "windows": [700, -200, 100], "clip": [700, -200]})
+        self.assertEqual(font["boxes"]["one"]["windows"], font["boxes"]["one"]["mac"])
+        self.assertGreaterEqual(font["boxes"]["one"]["clip"][0], 1300)
+        self.assertEqual(self._status("/clear", b""), 200)
+        self.assertEqual(json.load(urllib.request.urlopen(self.url + "/families", timeout=30)), [])
+
+    def test_another_site_is_refused(self) -> None:
+        self.assertEqual(self._status("/"), 200)
+        self.assertEqual(self._status("/clear", b"", Origin="http://example.com"), 403)
+        self.assertEqual(self._status("/families", Host="example.com"), 403)
+
+
+if __name__ == "__main__":
+    unittest.main()

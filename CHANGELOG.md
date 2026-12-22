@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- `ebrium view` opens a page in your browser. Drop fonts or folders on it to see the metrics in the files drawn over the planned ones, with guides you can pin. Fonts stay on your computer and are not changed.
+- The page also shows a simpler plan: one box per family, always. A run doesn't use it yet.
+
 ### Fixed
 - Previewing and then applying could give a variable font a Win box too small for its axis ends. A run also said "All families already normalized!" about a font in that state. Run Ebrium again to repair affected fonts.
 - The check for "nothing to change" and the write now use the same calculation. A font that only lacks `USE_TYPO_METRICS` is updated, and a font whose line box varies by design no longer asks for confirmation on every run.

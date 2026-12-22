@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ebrium view</title>
+<style>
+  /* Two inks printed over each other: where the metrics agree they merge, where they don't you see the misprint. */
+  :root {
+    --ink: #14171c; --soft: #4a515c; --paper: #eef1f4; --sheet: #fbfcfd; --rule: #c5ccd6;
+    --now: #c4277a; --one: #1f6f68; --today: #4b56c9;
+    font: 14px/1.45 "Sora", system-ui, sans-serif; color: var(--ink); background: var(--paper);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; }
+  button, select, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--one); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .bar { position: sticky; top: 0; z-index: 2; background: var(--sheet); border-bottom: 1px solid var(--rule); padding: 12px 24px; display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+  .bar h1 { font-size: 16px; font-weight: 600; letter-spacing: -.02em; margin: 0; }
+  .bar label { display: inline-flex; align-items: center; gap: 7px; color: var(--soft); }
+  .bar select, .bar input[type=text], .bar button { color: var(--ink); background: #fff; border: 1px solid var(--rule); border-radius: 5px; padding: 5px 9px; }
+  .bar input[type=text] { width: 11em; }
+  .bar button { cursor: pointer; }
+  .bar button:hover { border-color: var(--ink); }
+  .bar .end { margin-left: auto; display: flex; gap: 8px; }
+  .chip { width: 12px; height: 12px; border-radius: 2px; background: var(--c); }
+  .guides { display: flex; flex-wrap: wrap; gap: 6px 16px; border: 0; padding: 0; margin: 0; }
+  input { accent-color: var(--one); }
+
+  #status { padding: 10px 24px 0; margin: 0; color: var(--soft); }
+  #status:empty { display: none; }
+  main { padding: 8px 24px 80px; }
+  .family { margin: 26px 0 40px; }
+  .family h2 { font-size: 20px; font-weight: 600; letter-spacing: -.02em; margin: 0 0 2px; }
+  .family p { margin: 0 0 12px; max-width: 78ch; color: var(--soft); }
+  .strip { overflow-x: auto; background: var(--sheet); border: 1px solid var(--rule); }
+  .strip svg { display: block; cursor: crosshair; }
+  .strip svg text { user-select: none; }
+  .band { mix-blend-mode: multiply; }
+  .notes { display: flex; border-top: 1px solid var(--rule); }
+  .notes > div { flex: none; padding: 10px 12px 12px; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+  .notes b { display: block; font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+  .notes span { display: block; white-space: nowrap; color: var(--c, var(--soft)); }
+
+  #empty { padding: 4vh 24px; }
+  #empty svg { display: block; width: 100%; height: auto; }
+  #empty p { max-width: 62ch; font-size: 16px; color: var(--soft); }
+  #empty button { font-size: 16px; padding: 10px 18px; color: #fff; background: var(--one); border: 0; border-radius: 5px; cursor: pointer; }
+  @media (max-width: 700px) { .bar { position: static; } }
+  body.over { box-shadow: inset 0 0 0 4px var(--one); }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>ebrium view</h1>
+  <label><i class="chip" id="chipA"></i><select id="a" aria-label="First metrics"></select></label>
+  <label>over <i class="chip" id="chipB"></i><select id="b" aria-label="Second metrics"></select></label>
+  <label>as shown by <select id="app"><option value="mac">Mac apps</option><option value="windows">Windows apps</option></select></label>
+  <label>line up <select id="mode"><option value="baseline">baselines</option><option value="top">tops of text boxes</option></select></label>
+  <label>Text <input type="text" id="text" value="Épagny"></label>
+  <label>Size <input type="range" id="size" min="40" max="260" value="120"></label>
+  <fieldset class="guides" aria-label="Guides">
+    <label><input type="checkbox" id="gLetters" checked> letter heights</label>
+    <label><input type="checkbox" id="gClip"> clipping box</label>
+  </fieldset>
+  <div class="end"><button id="add">Add fonts</button><button id="clear" hidden>Clear</button></div>
+</header>
+<input type="file" id="files" multiple accept=".ttf,.otf,.woff,.woff2" hidden>
+<p id="status" role="status"></p>
+<section id="empty">
+  <div id="demo"></div>
+  <p>Drop font files or whole folders anywhere on this page. Drop every style of a family together, because Ebrium plans one box for all of them. Fonts stay on this computer, and your files are not changed.</p>
+  <button id="choose">Choose fonts</button>
+</section>
+<main id="main"></main>
+
+<script>
+const $ = id => document.getElementById(id);
+const PLANS = {now: "In the file now", one: "One box per family", today: "Ebrium today"};
+const EXT = /\.(ttf|otf|woff2?)$/i;
+const GUTTER = 84, PAD = 14;
+const seen = new Set(), pins = new Map();
+let families = [], broken = new Set();
+
+const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), text == null ? {} : {textContent: text}, props);
+const svg = (parent, tag, attrs, text) => {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  if (text != null) node.textContent = text;
+  parent.append(node);
+  return node;
+};
+const ruler = document.createElement("canvas").getContext("2d");
+const color = plan => `var(--${plan})`;
+const em = (font, units) => units / font.upm;
+// Above the baseline, below it and the gap, as a share of the em.
+const box = (font, plan) => font.boxes[plan][$("app").value].map(v => em(font, v));
+const lineHeight = ([up, down, gap]) => up - down + gap;
+const range = values => [Math.min(...values), Math.max(...values)];
+const pct = v => `${(v * 100).toFixed(1).replace(/\.0$/, "")}%`;
+
+function draw(fonts, key, onPin) {
+  const S = +$("size").value, A = $("a").value, B = $("b").value, word = $("text").value || " ";
+  const tops = $("mode").value === "top", letters = $("gLetters").checked, clip = $("gClip").checked;
+  let x = GUTTER;
+  const cols = fonts.map(font => {
+    ruler.font = `${S}px "${font.css}"`;
+    const w = Math.ceil(Math.max(ruler.measureText(word).width + PAD * 2, 190)), col = {font, x, w};
+    x += w;
+    return col;
+  });
+  let base, height; // base: the shared baseline, or the shared top of the text boxes
+  if (tops) {
+    base = 0.12 * S;
+    height = base + S * Math.max(...fonts.flatMap(f => [A, B].map(p => { const b = box(f, p); return lineHeight(b) + b[0] - b[1]; }))) + 0.15 * S;
+  } else {
+    const all = fonts.flatMap(f => [
+      ...[A, B].flatMap(p => { const b = box(f, p); return [b[0], b[1] - b[2], ...(clip ? f.boxes[p].clip.map(v => em(f, v)) : [])]; }),
+      Math.min(em(f, f.marks.top ?? 0), 1.5), Math.max(em(f, f.marks.bottom ?? 0), -0.9),
+    ]);
+    base = (Math.max(...all) + 0.08) * S;
+    height = base + (0.08 - Math.min(...all)) * S;
+  }
+  const root = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (const [k, v] of Object.entries({width: x, height, viewBox: `0 0 ${x} ${height}`, role: "img"})) root.setAttribute(k, v);
+  root.setAttribute("aria-label", `${PLANS[A]} over ${PLANS[B]}, ${fonts.length} styles`);
+  const y = v => base - v * S; // em above the baseline to pixels
+  const line = (x1, x2, py, stroke, width = 1, dash) => svg(root, "line", {x1, x2, y1: py, y2: py, stroke, "stroke-width": width, ...(dash ? {"stroke-dasharray": dash} : {})});
+
+  for (const {font, x, w} of cols) {
+    for (const plan of new Set([A, B])) {
+      const [up, down, gap] = box(font, plan), c = color(plan);
+      const type = {x: x + PAD, "font-size": S, "font-family": `"${font.css}"`};
+      if (tops) {
+        const step = lineHeight([up, down, gap]);
+        for (const n of [0, 1]) {
+          const first = base + (n * step + up) * S;
+          const t = svg(root, "text", {...type, y: first, class: "band", "fill-opacity": .72}, word);
+          t.style.fill = c;
+          line(x, x + w, first, c, 1.5);
+        }
+        line(x, x + w, base + (step + up - down) * S, c, 1, "2 4");
+      } else {
+        const r = svg(root, "rect", {x, y: y(up), width: w, height: Math.max(0, (up - down) * S), class: "band", "fill-opacity": .13});
+        r.style.fill = c;
+        line(x, x + w, y(up), c, 2);
+        line(x, x + w, y(down), c, 2);
+        if (gap) line(x, x + w, y(down - gap), c, 1.5, "6 4");
+        if (clip) for (const v of font.boxes[plan].clip) line(x, x + w, y(em(font, v)), c, 1.5, "1 3");
+      }
+    }
+    if (!tops) {
+      if (letters) for (const m of ["cap", "x", "down"]) if (font.marks[m]) line(x, x + w, y(em(font, font.marks[m])), "#8b95a5");
+      line(x, x + w, base, "#14171c");
+      svg(root, "text", {x: x + PAD, y: base, "font-size": S, "font-family": `"${font.css}"`, fill: "#14171c"}, word);
+    }
+    if (x > GUTTER) svg(root, "line", {x1: x, x2: x, y1: 0, y2: height, stroke: "#c5ccd6"});
+  }
+
+  const label = (text, py, fill = "#4a515c") => svg(root, "text", {x: GUTTER - 8, y: py + 4, "text-anchor": "end", "font-size": 11.5, fill}, text);
+  if (tops) label("box top", base), line(GUTTER, x, base, "#14171c");
+  else {
+    label("baseline", base);
+    const f = fonts[0];
+    if (letters) for (const [m, name] of [["cap", "capitals"], ["x", "x-height"], ["down", "descender"]]) if (f.marks[m]) label(name, y(em(f, f.marks[m])));
+  }
+
+  // The guide follows the pointer across every style. A click pins it, and a click on a pinned guide removes it.
+  const guide = (v, pinned) => {
+    const g = svg(root, "g", {"pointer-events": "none"}), py = tops ? base + v * S : y(v);
+    svg(g, "line", {x1: GUTTER, x2: x, y1: py, y2: py, stroke: "#14171c", "stroke-width": 1, "stroke-dasharray": pinned ? "none" : "4 3"});
+    svg(g, "rect", {x: 4, y: py - 9, width: GUTTER - 10, height: 18, rx: 3, fill: "#14171c"});
+    svg(g, "text", {x: GUTTER - 12, y: py + 4, "text-anchor": "end", "font-size": 11.5, fill: "#fff"}, `${pct(v)} em`);
+    return g;
+  };
+  const kept = pins.get(key) ?? [];
+  kept.forEach(v => guide(v, true));
+  const at = e => { const v = (e.clientY - root.getBoundingClientRect().top - base) / S; return tops ? v : -v; };
+  let hover;
+  root.onpointermove = e => { hover?.remove(); hover = guide(at(e), false); };
+  root.onpointerleave = () => hover?.remove();
+  root.onclick = e => {
+    const v = at(e), near = kept.findIndex(p => Math.abs(p - v) * S < 5);
+    pins.set(key, near < 0 ? [...kept, v] : kept.filter((_, i) => i !== near));
+    onPin?.();
+  };
+  return {root, cols};
+}
+
+function summary(fonts, plans) {
+  const said = plans.map(p => describe(fonts, p));
+  return plans.length > 1 && said[0] === said[1] ? `Both: ${said[0]}.` : plans.map((p, i) => `${PLANS[p]}: ${said[i]}.`).join(" ");
+}
+
+function describe(fonts, plan) {
+  const boxes = fonts.map(f => box(f, plan)), [lo, hi] = range(boxes.map(lineHeight)), [up1, up2] = range(boxes.map(b => b[0]));
+  const spacing = hi - lo < .005 ? `line height ${hi.toFixed(2)}` : `line height ${lo.toFixed(2)} to ${hi.toFixed(2)}`;
+  const jump = fonts.length < 2 ? "" : up2 - up1 < .005 ? ", and the text stays put between styles" : `, and the text moves up to ${pct(up2 - up1)} of the em between styles`;
+  return spacing + jump;
+}
+
+function show(family) {
+  const section = el("section", null, {className: "family"}), strip = el("div", null, {className: "strip", tabIndex: 0});
+  const {root, cols} = draw(family.fonts, family.name, () => section.replaceWith(show(family)));
+  const notes = el("div", null, {className: "notes"}), plans = [...new Set([$("a").value, $("b").value])];
+  notes.style.width = root.getAttribute("width") + "px";
+  notes.append(Object.assign(el("div"), {style: `width:${GUTTER}px`}));
+  for (const {font, w} of cols) {
+    const cell = el("div", null, {style: `width:${w}px`, title: font.file});
+    cell.append(el("b", font.style));
+    for (const plan of plans) {
+      const [up, down, gap] = font.boxes[plan][$("app").value];
+      cell.append(el("span", `${up} / ${down} / ${gap}`, {style: `--c:${color(plan)}`, title: `${PLANS[plan]}: above, below, gap`}));
+    }
+    if (font.variable) cell.append(el("span", "variable, default style shown"));
+    if (font.fixed) cell.append(el("span", "spacing varies by design"));
+    if (broken.has(font.id)) cell.append(el("span", "browser can't draw this font"));
+    notes.append(cell);
+  }
+  strip.append(root, notes);
+  section.append(el("h2", family.name), el("p", summary(family.fonts, plans)), strip);
+  return section;
+}
+
+function render() {
+  const y = scrollY;
+  $("chipA").style.setProperty("--c", color($("a").value));
+  $("chipB").style.setProperty("--c", color($("b").value));
+  $("gClip").disabled = $("mode").value === "top";
+  $("gLetters").disabled = $("mode").value === "top";
+  $("empty").hidden = $("clear").hidden = true;
+  if (families.length) {
+    $("clear").hidden = false;
+    const at = [...document.querySelectorAll(".strip")].map(s => s.scrollLeft);
+    $("main").replaceChildren(...families.map(show));
+    document.querySelectorAll(".strip").forEach((s, i) => s.scrollLeft = at[i] ?? 0);
+  } else {
+    $("main").replaceChildren();
+    $("empty").hidden = false;
+    demo();
+  }
+  scrollTo(0, y);
+}
+
+function demo() {
+  const sheet = svg($("demo"), "svg", {viewBox: "0 0 1000 190", role: "img", "aria-label": "Drop a font family here"});
+  for (const [plan, up, down] of [["now", 28, 146], ["one", 14, 170]]) {
+    const r = svg(sheet, "rect", {x: 0, y: up, width: 1000, height: down - up, class: "band", "fill-opacity": .13});
+    r.style.fill = color(plan);
+    for (const v of [up, down]) svg(sheet, "line", {x1: 0, x2: 1000, y1: v, y2: v, stroke: color(plan), "stroke-width": 1.5});
+  }
+  svg(sheet, "line", {x1: 0, x2: 1000, y1: 128, y2: 128, stroke: "#14171c"});
+  svg(sheet, "text", {x: 16, y: 128, "font-size": 100, "font-weight": 600, "letter-spacing": -4, fill: "#14171c"}, "Drop a font family");
+  $("demo").replaceChildren(sheet);
+}
+
+async function addFonts(files) {
+  const fonts = files.filter(f => EXT.test(f.name) && !f.name.startsWith(".") && !seen.has(f.name + f.size));
+  if (!fonts.length) { $("status").textContent = files.length ? "No new fonts there. TTF, OTF, WOFF and WOFF2 files work." : ""; return; }
+  const failed = [];
+  for (const [n, file] of fonts.entries()) {
+    $("status").textContent = `Measuring ${n + 1} of ${fonts.length}: ${file.name}`;
+    const data = await file.arrayBuffer();
+    const reply = await fetch(`/font?name=${encodeURIComponent(file.name)}`, {method: "POST", body: data});
+    if (!reply.ok) { failed.push(file.name); continue; }
+    const {id} = await reply.json();
+    seen.add(file.name + file.size);
+    try { document.fonts.add(await new FontFace(`f${id}`, data).load()); } catch { broken.add(id); }
+  }
+  await refresh();
+  $("status").textContent = failed.length ? `Could not read ${failed.join(", ")}.` : "";
+}
+
+async function refresh() {
+  families = await (await fetch("/families")).json();
+  for (const f of families.flatMap(g => g.fonts)) f.css = `f${f.id}`;
+  render();
+}
+
+async function walk(entry) { // a dropped folder, all the way down
+  if (entry.isFile) return [await new Promise((yes, no) => entry.file(yes, no))];
+  const reader = entry.createReader(), found = [];
+  for (;;) {
+    const some = await new Promise((yes, no) => reader.readEntries(yes, no));
+    if (!some.length) return found;
+    for (const e of some) found.push(...await walk(e));
+  }
+}
+
+let queue = Promise.resolve();
+const enqueue = job => queue = queue.then(job).catch(() => { $("status").textContent = "Ebrium has stopped. Run ebrium view again, then reload this page."; });
+
+addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("over"); });
+addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("over"); });
+addEventListener("drop", e => {
+  e.preventDefault();
+  document.body.classList.remove("over");
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry()).filter(Boolean); // read now: the items are gone after this event
+  enqueue(async () => addFonts((await Promise.all(entries.map(walk))).flat()));
+});
+$("add").onclick = $("choose").onclick = () => $("files").click();
+$("files").onchange = e => { const files = [...e.target.files]; e.target.value = ""; enqueue(() => addFonts(files)); };
+$("clear").onclick = () => enqueue(async () => { await fetch("/clear", {method: "POST"}); seen.clear(); pins.clear(); broken.clear(); document.fonts.clear(); await refresh(); });
+
+for (const id of ["a", "b"]) for (const [value, text] of Object.entries(PLANS)) $(id).append(new Option(text, value));
+$("a").value = "now"; $("b").value = "one";
+for (const id of ["a", "b", "app", "gLetters", "gClip"]) $(id).onchange = render;
+$("mode").onchange = () => { pins.clear(); render(); }; // a pinned height means something else in the other view
+for (const id of ["text", "size"]) $(id).oninput = render;
+enqueue(async () => { await fetch("/clear", {method: "POST"}); await refresh(); }); // a reload has no fonts to draw with, so start over
+</script>
+</body>
+</html>

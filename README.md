@@ -32,8 +32,11 @@ Ebrium saves its changes over your original fonts, with no backup. Preview first
 ```bash
 ebrium -r -n fonts/        # preview; changes nothing
 ebrium probe -r fonts/     # just read the current spacing
+ebrium view                # see it: drop fonts on a page in your browser
 ebrium -r fonts/           # apply
 ```
+
+`ebrium view` draws the spacing your fonts have now over the spacing Ebrium would give them, for a whole family side by side. Line up the baselines to compare the boxes, or the tops of the text boxes to see how far the text jumps between styles. Click to pin a guide. Fonts stay on your computer, and nothing is changed.
 
 Run it last, after the names are final, because it groups fonts by their family name.
 
