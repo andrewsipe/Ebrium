@@ -4,7 +4,7 @@
 
 ### Added
 - `ebrium view` opens a page in your browser. Drop fonts or folders on it to see the metrics in the files drawn over the planned ones, with guides you can pin. Fonts stay on your computer and are not changed.
-- The page also shows a simpler plan: one box per family, always. It leaves fonts of ornaments, icons or frames as they are. A font counts as ornaments when its name and its shapes, or its name and the maker's own "pictorial" mark, agree. A font with real accented letters never counts. A run doesn't use this plan yet.
+- The page also shows a simpler plan: one box per family, always. It leaves fonts of ornaments, icons or frames as they are. A font counts as ornaments when its name and its shapes, or its name and the maker's own "pictorial" mark, agree. A font with real accented letters never counts. Files without a full alphabet, such as fractions or swashes, get the family's box but don't shape it. A run doesn't use this plan yet.
 
 ### Fixed
 - Previewing and then applying could give a variable font a Win box too small for its axis ends. A run also said "All families already normalized!" about a font in that state. Run Ebrium again to repair affected fonts.

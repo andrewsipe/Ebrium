@@ -8,7 +8,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from statistics import median
 
-from .clustering import peel_effect_outliers
 from .config import MetricsConfig
 from .models import FontMeasures
 from .planning import cap_norm, compute_family_normalized_extremes, finalize_metrics
@@ -26,10 +25,17 @@ def plan_one_box(group: Sequence[FontMeasures], config: MetricsConfig) -> None:
     def depth(fm: FontMeasures) -> float:
         return (fm.descender_min or 0) / fm.upm
 
-    # A swash or layer, or a style far deeper than the others, gets the box but doesn't shape it.
-    core, _swashes = peel_effect_outliers(list(fonts), config)
-    lowest = median(depth(fm) for fm in core) - config.companion_ink_extra
-    core = [fm for fm in core if depth(fm) >= lowest]
+    def has_lowercase(fm: FontMeasures) -> bool:
+        cap = fm.cap_optical or fm.cap_height
+        return not (cap and fm.x_height) or fm.x_height < 0.9 * cap
+
+    # Every style gets the box, but only full alphabets shape it. Accented capitals are the sign of one:
+    # files of fractions, swashes or pictures rarely have them.
+    core = [fm for fm in fonts if not fm.accented_cap_missing] or fonts
+    # A style far deeper than the others doesn't shape it either. All-capitals styles have no descenders,
+    # so they don't count toward what is normal.
+    usual = median(depth(fm) for fm in [fm for fm in core if has_lowercase(fm)] or core)
+    core = [fm for fm in core if depth(fm) >= usual - config.companion_ink_extra]
 
     cap = max(cap_norm(fm) or 0.7 for fm in core)
     top = max(cap + config.top_margin, (config.target_span + cap) / 2)

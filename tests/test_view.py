@@ -51,6 +51,16 @@ class OneBoxTest(unittest.TestCase):
         self.assertEqual(set(_boxes(group)), {(1.0, -0.3)})
         self.assertGreaterEqual(swash.target_win_desc, 700)
 
+    def test_a_file_without_a_full_alphabet_does_not_shape_the_box(self) -> None:
+        strokes = _style(0.4, -0.05)
+        strokes.accented_cap_missing = True
+        self.assertEqual(set(_boxes([_style(0.9, -0.4), strokes])), {(1.15, -0.4)})
+
+    def test_capitals_do_not_make_a_normal_descender_look_too_deep(self) -> None:
+        capitals = [_style(0.7, 0.0), _style(0.7, 0.0)]
+        for fm in capitals:
+            fm.x_height = 700
+        self.assertEqual(set(_boxes([_style(0.7, -0.4), *capitals])), {(1.0, -0.4)})
 
     def test_ornaments_keep_their_metrics_and_do_not_shape_the_family(self) -> None:
         letters, ornaments = _style(0.7, -0.2), _style(1.4, -1.2, top=1.4, bottom=-1.2)
