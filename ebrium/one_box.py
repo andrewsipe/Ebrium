@@ -15,8 +15,11 @@ from .planning import cap_norm, compute_family_normalized_extremes, finalize_met
 
 
 def plan_one_box(group: Sequence[FontMeasures], config: MetricsConfig) -> None:
-    """Set the same box, as a share of the em, on every style in ``group``."""
-    fonts = [fm for fm in group if fm.upm > 0]
+    """Set the same box, as a share of the em, on every style in ``group``.
+
+    A file of ornaments has no capitals to center, so it gets no plan and keeps the metrics it has.
+    """
+    fonts = [fm for fm in group if fm.upm > 0 and not fm.is_ornament]
     if not fonts:
         return
 

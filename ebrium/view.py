@@ -23,6 +23,7 @@ from .font_io import _read_ttfont
 from .measurements import measure_fonts
 from .models import FontMeasures
 from .one_box import plan_one_box
+from .ornaments import is_ornament_font
 from .planning import build_plans
 
 PORT = 8790
@@ -52,12 +53,14 @@ class Fonts:
                 os2, hhea = font["OS/2"], font["hhea"]
                 style = font["name"].getBestSubFamilyName() if "name" in font else None
                 variable = "fvar" in font
+                fm = measures[0]
+                fm.is_ornament = is_ornament_font(font, fm.family_name, style or "", path.stem)
             finally:
                 font.close()
         self.next_id += 1
         self.items.append({
             "id": self.next_id, "file": path.name, "style": style or path.stem, "variable": variable,
-            "fm": measures[0], "os2": os2, "hhea": hhea,
+            "fm": fm, "os2": os2, "hhea": hhea,
         })
         return self.next_id
 
@@ -70,7 +73,7 @@ class Fonts:
 
 def _family(name: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     config = MetricsConfig()
-    items = sorted(items, key=lambda i: (i["os2"].usWidthClass, i["os2"].usWeightClass, i["os2"].fsSelection & 1, i["file"]))
+    items = sorted(items, key=lambda i: (i["fm"].is_ornament, i["os2"].usWidthClass, i["os2"].usWeightClass, i["os2"].fsSelection & 1, i["file"]))
     # Planning marks the measurements it is given, so each plan gets its own copies.
     today: list[FontMeasures] = [copy.copy(i["fm"]) for i in items]
     one: list[FontMeasures] = [copy.copy(i["fm"]) for i in items]
@@ -85,7 +88,7 @@ def _family(name: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         by_one = planned_values(b, os2, hhea)[1]
         fonts.append({
             "id": item["id"], "file": item["file"], "style": item["style"], "variable": item["variable"], "upm": fm.upm,
-            "fixed": fm.line_box_moves,
+            "fixed": fm.line_box_moves, "ornament": fm.is_ornament,
             "marks": {
                 "cap": fm.cap_optical or fm.cap_height, "x": fm.x_height,
                 "up": fm.ascender_max, "down": fm.descender_min, "top": fm.max_y, "bottom": fm.min_y,

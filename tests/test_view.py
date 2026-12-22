@@ -10,11 +10,15 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from fontTools.fontBuilder import FontBuilder
+from fontTools.ttLib import TTFont
+
 from ebrium.config import MetricsConfig
 from ebrium.models import FontMeasures
 from ebrium.one_box import plan_one_box
+from ebrium.ornaments import is_ornament_font
 from ebrium.view import make_server
-from tests.test_probe import _write_variable
+from tests.test_probe import _box, _write_variable
 
 
 def _style(cap: float, depth: float, *, top: float = 1.0, bottom: float = -0.3, upm: int = 1000) -> FontMeasures:
@@ -46,6 +50,49 @@ class OneBoxTest(unittest.TestCase):
         group = [_style(0.7, -0.2), _style(0.7, -0.2), swash]
         self.assertEqual(set(_boxes(group)), {(1.0, -0.3)})
         self.assertGreaterEqual(swash.target_win_desc, 700)
+
+
+    def test_ornaments_keep_their_metrics_and_do_not_shape_the_family(self) -> None:
+        letters, ornaments = _style(0.7, -0.2), _style(1.4, -1.2, top=1.4, bottom=-1.2)
+        ornaments.is_ornament = True
+        plan_one_box([letters, ornaments], MetricsConfig())
+        self.assertIsNone(ornaments.target_typo_asc)
+        self.assertIsNone(ornaments.target_win_asc)
+        self.assertEqual(letters.target_typo_asc, 1000)
+        self.assertLess(letters.target_win_desc, 400)
+
+
+class OrnamentNameAndShapeTest(unittest.TestCase):
+    def _font(self, pictures: bool) -> TTFont:
+        """Letters: m and w are wide, i and j narrow, b d h k l tall. Pictures: the other way around."""
+        chars = "abdhijklmnorvwx" + "u"
+        fb = FontBuilder(1000, isTTF=True)
+        fb.setupGlyphOrder([".notdef", *chars])
+        fb.setupCharacterMap({ord(c): c for c in chars})
+        width = {c: 800 if c in "mw" else 200 if c in "ijl" else 350 if c == "r" else 500 for c in chars}
+        height = {c: 700 if c in "bdhkl" else 500 for c in chars}
+        if pictures:
+            width, height = {c: 1000 - w for c, w in width.items()}, {c: 1200 - h for c, h in height.items()}
+        fb.setupGlyf({".notdef": _box(0, 0, 100, 100), **{c: _box(0, 0, width[c], height[c]) for c in chars}})
+        fb.setupHorizontalMetrics({c: (900, 0) for c in [".notdef", *chars]})
+        fb.setupHorizontalHeader()
+        fb.setupOS2()
+        return fb.font
+
+    def test_the_name_and_the_shapes_must_agree(self) -> None:
+        letters, pictures = self._font(False), self._font(True)
+        for name in ("Probe Banner", "Probe Swash", "Probe Icons", "Probe Frame"):
+            self.assertFalse(is_ornament_font(letters, name), name)
+        for name in ("Probe Banners", "ProbeFlourishes-Regular", "Probe Symbols", "Probe Ornaments", "ProbeFrames"):
+            self.assertTrue(is_ornament_font(pictures, name), name)
+        for name in ("Probe Regular", "Probe Extra Bold", "Probe Iconic"):
+            self.assertFalse(is_ornament_font(pictures, name), name)
+
+    def test_the_makers_own_mark_backs_up_the_name(self) -> None:
+        font = self._font(False)
+        font["OS/2"].panose.bFamilyType = 5
+        self.assertTrue(is_ornament_font(font, "Probe Borders"))
+        self.assertFalse(is_ornament_font(font, "Probe Regular"))
 
 
 class ServerTest(unittest.TestCase):

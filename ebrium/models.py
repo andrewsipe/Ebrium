@@ -30,6 +30,7 @@ class FontMeasures:
         self.advance_widths: Optional[dict[int, int]] = None
 
         # Detection flags (set during measurement)
+        self.is_ornament: bool = False  # pictures, not letters. Only the one-box plan reads it.
         self.is_unicase: bool = False
         self.is_script: bool = False
         self.is_uniwidth: bool = False
