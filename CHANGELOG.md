@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- Previewing and then applying could give a variable font a Win box too small for its axis ends. A run also said "All families already normalized!" about a font in that state. Run Ebrium again to repair affected fonts.
+- The check for "nothing to change" and the write now use the same calculation. A font that only lacks `USE_TYPO_METRICS` is updated, and a font whose line box varies by design no longer asks for confirmation on every run.
+- `--span 0` keeps the line spacing a font has. It used to copy the typo values over hhea, set the line gap to 0 and turn on `USE_TYPO_METRICS`. The Win box can still grow to cover the outlines, but it never shrinks. A `--line-gap` you ask for is still written.
+- A font that can't be opened counts as a problem in the closing line, and the run exits 1.
+- `--no-cluster` covers every axis end of a variable font.
+- A font with symbol name records, or with no English name, is grouped by its family name instead of its filename.
+- A family name with square brackets no longer stops the run.
+- Ctrl-C exits 130. It exited 0 while measuring.
+- The docs said Caption and Display don't split a family. They do, and `--match` joins them.
+
+### Removed
+- The saved measurements in `.metrics_checkpoint.json`. Every run measures the fonts again. You can delete any copies left in your folders.
+
 ## [4.3.0] - 2026-11-26
 
 ### Fixed

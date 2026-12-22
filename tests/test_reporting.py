@@ -1,4 +1,4 @@
-"""A real change is reported, and a stopped measurement keeps what finished."""
+"""A real change is reported."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from fontTools.ttLib import TTFont
 
 from ebrium.application import ApplyStatus, apply_metrics
 from ebrium.config import MetricsConfig
-from ebrium.measurements import MeasurementInterrupted, _read_ttfont, measure_fonts
 from ebrium.models import FontMeasures
 from ebrium.planning import analyze_family_impact, build_plans
 from ebrium.validation import report_changes
@@ -34,7 +33,7 @@ def _bare(name: str, cap: int) -> FontMeasures:
 class FamilyCloseTest(unittest.TestCase):
     def test_unlike_styles_still_finish_the_family(self) -> None:
         group = [_bare("A", 400), _bare("B", 900)]
-        plans, _cache = build_plans(
+        plans = build_plans(
             {"Mixed": group}, MetricsConfig(), emit_review_report=False
         )
         self.assertIn("Mixed", plans)
@@ -53,26 +52,13 @@ class FamilyCloseTest(unittest.TestCase):
         script.descender_min = -900
         script.min_y = -900
         group = [text_a, text_b, script]
-        _plans, cache = build_plans(
+        build_plans(
             {"Mixed": group}, MetricsConfig(), emit_review_report=False
         )
         self.assertEqual(text_a.target_typo_asc, text_b.target_typo_asc)
         self.assertEqual(text_a.target_typo_desc, text_b.target_typo_desc)
         self.assertEqual(script.target_typo_desc, text_a.target_typo_desc)
         self.assertGreater(text_a.target_typo_desc, -900)
-        self.assertCountEqual(cache["Mixed"]["main_cluster"], [text_a.path, text_b.path])
-        self.assertIn(script.path, cache["Mixed"]["script"])
-        self.assertTrue(cache["Mixed"]["no_core"])
-        first_asc = text_a.target_typo_asc
-        build_plans(
-            {"Mixed": group},
-            MetricsConfig(),
-            cached_clusters=cache,
-            emit_review_report=False,
-        )
-        self.assertEqual(text_a.target_typo_asc, first_asc)
-        self.assertEqual(text_b.target_typo_asc, first_asc)
-        self.assertEqual(script.target_typo_desc, text_a.target_typo_desc)
 
     def test_span_zero_keeps_the_file_span_and_still_sets_the_gap(self) -> None:
         group = [_bare("A", 400), _bare("B", 900)]
@@ -157,6 +143,7 @@ class ZeroMetricTest(unittest.TestCase):
             _write_fixture(path, variable=False)
             font = TTFont(str(path))
             font["OS/2"].sxHeight = 111
+            font["OS/2"].fsSelection |= 1 << 7  # so only the heights differ
             font["OS/2"].sCapHeight = 222
             font.save(str(path))
             font.close()
@@ -185,29 +172,6 @@ class ZeroMetricTest(unittest.TestCase):
             fm.cap_height = 700
             _largest, _span, _count, changed = analyze_family_impact([fm])
             self.assertFalse(changed)
-
-
-class InterruptedMeasureTest(unittest.TestCase):
-    def test_a_stopped_run_keeps_fonts_already_measured(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            first = Path(tmp) / "A.ttf"
-            second = Path(tmp) / "B.ttf"
-            _write_fixture(first, variable=False)
-            _write_fixture(second, variable=False)
-            real = _read_ttfont
-            seen = {"n": 0}
-
-            def stop_on_second(path):
-                seen["n"] += 1
-                if seen["n"] > 1:
-                    raise KeyboardInterrupt
-                return real(path)
-
-            with patch("ebrium.measurements._read_ttfont", stop_on_second):
-                with self.assertRaises(MeasurementInterrupted) as caught:
-                    measure_fonts([str(first), str(second)])
-            self.assertEqual(len(caught.exception.measures), 1)
-            self.assertEqual(caught.exception.measures[0].path, str(first))
 
 
 class ApplyStatusTest(unittest.TestCase):

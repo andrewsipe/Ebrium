@@ -429,7 +429,7 @@ def _print_table(group: str, rows: list[ProbeRow], *, verbose: int) -> None:
         if verbose >= 1:
             cs.emit("", console=console)
             _print_one_table(
-                f"{group} — hhea, typo, Win",
+                f"{_escape_markup(group)} — hhea, typo, Win",
                 METRIC_HEADERS,
                 [metric_cells(row) for row in rows],
             )

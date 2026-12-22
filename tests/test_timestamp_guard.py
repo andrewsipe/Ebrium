@@ -12,7 +12,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 GLOBS = ['ebrium/*.py']
-READ_ONLY = [("ebrium/variation_probe.py", "load_survey")]
+READ_ONLY = []
 
 
 def _calls(path):

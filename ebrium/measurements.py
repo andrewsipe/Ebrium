@@ -19,12 +19,6 @@ from . import models
 console = get_console()
 
 
-class MeasurementInterrupted(Exception):
-    """Measuring stopped early. ``measures`` is everything finished so far."""
-
-    def __init__(self, measures: list) -> None:
-        self.measures = measures
-
 # Import constants from config
 CAP_HEIGHT_GLYPHS = config.CAP_HEIGHT_GLYPHS
 U_LOWER_X = config.U_LOWER_X
@@ -373,203 +367,177 @@ def is_unicase(
 
 def measure_fonts(
     filepaths: list[str],
-    existing_measures: Optional[list[FontMeasures]] = None,
     unicase_threshold: float = 0.05,
     script_span_threshold: float = 2.0,
     script_asymmetry_ratio: float = 1.2,
     exclusion_margin: float = 0.0125,
     decorative_span_threshold: float = 1.4,
 ) -> list[FontMeasures]:
-    """Measure fonts and extract family names.
-
-    Args:
-        filepaths: List of font file paths to measure
-        existing_measures: Optional list of already-measured fonts (from checkpoint)
-            These will be skipped and merged with new measurements.
-
-    Returns:
-        Combined list of existing + newly measured fonts.
-    """
-    existing_by_path = {
-        fm.path: fm for fm in (existing_measures or []) if Path(fm.path).exists()
-    }
-
-    # Filter out files already measured
-    files_to_measure = [fp for fp in filepaths if fp not in existing_by_path]
-    measures: list[FontMeasures] = list(existing_by_path.values())
-
-    if not files_to_measure:
-        return measures  # All files already in checkpoint
+    """Measure fonts and read their family names. A font that can't be read prints an error and is left out."""
+    measures: list[FontMeasures] = []
 
     with cs.create_progress_bar(console) as progress:
-        task = progress.add_task("Measuring fonts...", total=len(files_to_measure))
+        task = progress.add_task("Measuring fonts...", total=len(filepaths))
 
-        try:
-            for fp in files_to_measure:
-                progress.console.print(f"[dim]→ {Path(fp).name}[/dim]", end="\r")
-                font = None
+        for fp in filepaths:
+            progress.console.print(f"[dim]→ {Path(fp).name}[/dim]", end="\r")
+            font = None
+            try:
+                font = _read_ttfont(fp)
+            except Exception as e:
+                cs.StatusIndicator("error").add_file(
+                    fp, filename_only=False
+                ).with_explanation(f"failed to open: {e}").emit(console)
+                progress.advance(task)
+                continue
+
+            try:
+                upm = _get_upm(font)
+                fm = FontMeasures(fp, upm)
+
+                # Extract family name (prefer name ID 16, fallback to ID 1)
+                fam = None
                 try:
-                    font = _read_ttfont(fp)
-                except Exception as e:
-                    cs.StatusIndicator("error").add_file(
-                        fp, filename_only=False
-                    ).with_explanation(f"failed to open: {e}").emit(console)
-                    progress.advance(task)
-                    continue
+                    if "name" in font:
+                        name_tbl = font["name"]
+                        for name_id in (16, 1):
+                            rec = name_tbl.getName(name_id, 3, 1, 0x409) or name_tbl.getName(name_id, 1, 0, 0)
+                            # Symbol fonts and fonts named in another language have neither record.
+                            fam = str(rec.toUnicode()) if rec else name_tbl.getDebugName(name_id)
+                            if fam and fam.strip():
+                                break
+                except Exception:
+                    pass
+                fm.family_name = (
+                    unicodedata.normalize("NFC", fam)
+                    if isinstance(fam, str) and fam.strip()
+                    else Path(fp).stem
+                )
 
-                try:
-                    upm = _get_upm(font)
-                    fm = FontMeasures(fp, upm)
+                # Measure bounds and metrics
+                overall = _font_overall_bounds(font)
+                if overall:
+                    fm.min_y = int(round(overall[0]))
+                    fm.max_y = int(round(overall[1]))
 
-                    # Extract family name (prefer name ID 16, fallback to ID 1)
-                    fam = None
+                if "fvar" in font:
+                    # A variable font is measured at its default, but the Win box must cover every axis pole, and a
+                    # line box the design already varies is the designer's.
                     try:
-                        if "name" in font:
-                            name_tbl = font["name"]
-                            rec16 = name_tbl.getName(16, 3, 1, 0x409) or name_tbl.getName(
-                                16, 1, 0, 0
-                            )
-                            rec1 = name_tbl.getName(1, 3, 1, 0x409) or name_tbl.getName(
-                                1, 1, 0, 0
-                            )
-                            if rec16:
-                                fam = str(rec16.toUnicode())
-                            elif rec1:
-                                fam = str(rec1.toUnicode())
+                        from .variation_probe import (
+                            CLIP_TAGS,
+                            LINE_BOX_TAGS,
+                            design_moves,
+                            pole_ink_range,
+                        )
+
+                        poles = pole_ink_range(font)
+                        if poles is not None:
+                            fm.pole_min_y, fm.pole_max_y = poles
+                        fm.line_box_moves = design_moves(font, LINE_BOX_TAGS)
+                        fm.clip_moves = design_moves(font, CLIP_TAGS)
                     except Exception:
                         pass
-                    fm.family_name = (
-                        unicodedata.normalize("NFC", fam)
-                        if isinstance(fam, str) and fam.strip()
-                        else Path(fp).stem
+
+                fm.cap_height = _cap_height(font)
+                fm.cap_optical = _cap_height_optical(font)
+                fm.ascender_max = _ascender_max(font)
+                fm.descender_min = _descender_min(font)
+                fm.x_height = _x_height(font)
+                accented_max, accented_missing = _accented_cap_max(font)
+                fm.accented_cap_max = accented_max
+                fm.accented_cap_missing = accented_missing
+                from .review import font_has_color_table
+
+                fm.is_color_font = font_has_color_table(font)
+
+                # Check if font name suggests unicase (fallback for fonts that don't match geometric pattern)
+                filename_hint = (
+                    "Unicase" in Path(fp).name or "unicase" in Path(fp).name.lower()
+                )
+                family_name_hint = (
+                    "unicase" in fm.family_name.lower() if fm.family_name else False
+                )
+
+                # Unicase uses the same glyph samples as the stored heights, plus
+                # their spread, so a decorative overshoot does not hide a unicase.
+                x_measurement = _get_x_height_from_glyphs_robust(font)
+                cap_measurement = _get_cap_height_from_glyphs_robust(font)
+
+                # Create a temporary FontMeasures with glyph-based values for detection
+                if x_measurement is not None and cap_measurement is not None:
+                    x_median, x_min, x_max = x_measurement
+                    cap_median, cap_min, cap_max = cap_measurement
+
+                    # Use median values for detection (most representative)
+                    detection_fm = FontMeasures(fp, fm.upm)
+                    detection_fm.x_height = x_median
+                    detection_fm.cap_height = cap_median
+                    detection_fm.upm = fm.upm
+
+                    # Calculate overshoot (natural variation in glyph heights)
+                    x_variation = (x_max - x_min) / fm.upm if fm.upm > 0 else 0
+                    cap_variation = (cap_max - cap_min) / fm.upm if fm.upm > 0 else 0
+                    avg_variation = (x_variation + cap_variation) / 2.0
+
+                    # Adjust overshoot tolerance based on actual font variation
+                    # Fonts with more variation (e.g., decorative) need more tolerance
+                    overshoot_tolerance = max(0.03, avg_variation * 1.5)
+
+                    fm.is_unicase = is_unicase(
+                        detection_fm,
+                        threshold=unicase_threshold,
+                        overshoot_tolerance=overshoot_tolerance,
                     )
-
-                    # Measure bounds and metrics
-                    overall = _font_overall_bounds(font)
-                    if overall:
-                        fm.min_y = int(round(overall[0]))
-                        fm.max_y = int(round(overall[1]))
-
-                    if "fvar" in font:
-                        # A variable font is measured at its default, but the Win box must cover every axis pole, and a
-                        # line box the design already varies is the designer's.
-                        try:
-                            from .variation_probe import (
-                                CLIP_TAGS,
-                                LINE_BOX_TAGS,
-                                design_moves,
-                                pole_ink_range,
-                            )
-
-                            poles = pole_ink_range(font)
-                            if poles is not None:
-                                fm.pole_min_y, fm.pole_max_y = poles
-                            fm.line_box_moves = design_moves(font, LINE_BOX_TAGS)
-                            fm.clip_moves = design_moves(font, CLIP_TAGS)
-                        except Exception:
-                            pass
-
-                    fm.cap_height = _cap_height(font)
-                    fm.cap_optical = _cap_height_optical(font)
-                    fm.ascender_max = _ascender_max(font)
-                    fm.descender_min = _descender_min(font)
-                    fm.x_height = _x_height(font)
-                    accented_max, accented_missing = _accented_cap_max(font)
-                    fm.accented_cap_max = accented_max
-                    fm.accented_cap_missing = accented_missing
-                    from .review import font_has_color_table
-
-                    fm.is_color_font = font_has_color_table(font)
-
-                    # Check if font name suggests unicase (fallback for fonts that don't match geometric pattern)
-                    filename_hint = (
-                        "Unicase" in Path(fp).name or "unicase" in Path(fp).name.lower()
-                    )
-                    family_name_hint = (
-                        "unicase" in fm.family_name.lower() if fm.family_name else False
-                    )
-
-                    # Unicase uses the same glyph samples as the stored heights, plus
-                    # their spread, so a decorative overshoot does not hide a unicase.
-                    x_measurement = _get_x_height_from_glyphs_robust(font)
-                    cap_measurement = _get_cap_height_from_glyphs_robust(font)
-
-                    # Create a temporary FontMeasures with glyph-based values for detection
-                    if x_measurement is not None and cap_measurement is not None:
-                        x_median, x_min, x_max = x_measurement
-                        cap_median, cap_min, cap_max = cap_measurement
-
-                        # Use median values for detection (most representative)
+                else:
+                    # Fall back to simple glyph measurements if robust unavailable
+                    x_from_glyph = _get_x_height_from_glyphs(font)
+                    cap_from_glyph = _get_cap_height_from_glyphs(font)
+                    if x_from_glyph is not None and cap_from_glyph is not None:
                         detection_fm = FontMeasures(fp, fm.upm)
-                        detection_fm.x_height = x_median
-                        detection_fm.cap_height = cap_median
+                        detection_fm.x_height = x_from_glyph
+                        detection_fm.cap_height = cap_from_glyph
                         detection_fm.upm = fm.upm
-
-                        # Calculate overshoot (natural variation in glyph heights)
-                        x_variation = (x_max - x_min) / fm.upm if fm.upm > 0 else 0
-                        cap_variation = (cap_max - cap_min) / fm.upm if fm.upm > 0 else 0
-                        avg_variation = (x_variation + cap_variation) / 2.0
-
-                        # Adjust overshoot tolerance based on actual font variation
-                        # Fonts with more variation (e.g., decorative) need more tolerance
-                        overshoot_tolerance = max(0.03, avg_variation * 1.5)
-
                         fm.is_unicase = is_unicase(
-                            detection_fm,
-                            threshold=unicase_threshold,
-                            overshoot_tolerance=overshoot_tolerance,
+                            detection_fm, threshold=unicase_threshold
                         )
                     else:
-                        # Fall back to simple glyph measurements if robust unavailable
-                        x_from_glyph = _get_x_height_from_glyphs(font)
-                        cap_from_glyph = _get_cap_height_from_glyphs(font)
-                        if x_from_glyph is not None and cap_from_glyph is not None:
-                            detection_fm = FontMeasures(fp, fm.upm)
-                            detection_fm.x_height = x_from_glyph
-                            detection_fm.cap_height = cap_from_glyph
-                            detection_fm.upm = fm.upm
-                            fm.is_unicase = is_unicase(
-                                detection_fm, threshold=unicase_threshold
-                            )
-                        else:
-                            # Fall back to OS/2-based values if glyph measurements unavailable
-                            fm.is_unicase = is_unicase(fm, threshold=unicase_threshold)
+                        # Fall back to OS/2-based values if glyph measurements unavailable
+                        fm.is_unicase = is_unicase(fm, threshold=unicase_threshold)
 
-                    # Fallback: if geometric detection failed but name suggests unicase
-                    if not fm.is_unicase and (filename_hint or family_name_hint):
-                        fm.is_unicase = True
+                # Fallback: if geometric detection failed but name suggests unicase
+                if not fm.is_unicase and (filename_hint or family_name_hint):
+                    fm.is_unicase = True
 
-                    fm.is_script = is_script_font(
-                        fm,
-                        script_span_threshold=script_span_threshold,
-                        script_asymmetry_ratio=script_asymmetry_ratio,
-                        exclusion_margin=exclusion_margin,
-                    )
-                    temp_config = config.MetricsConfig(
-                        decorative_span_threshold=decorative_span_threshold,
-                        script_span_threshold=script_span_threshold,
-                        optical_threshold=exclusion_margin * 2.0,
-                    )
-                    fm.is_decorative_candidate = detect_decorative_standalone(
-                        fm, temp_config
-                    )
-                    fm.advance_widths = _glyph_advance_widths(
-                        font, UNIWIDTH_SAMPLE_CODEPOINTS
-                    )
+                fm.is_script = is_script_font(
+                    fm,
+                    script_span_threshold=script_span_threshold,
+                    script_asymmetry_ratio=script_asymmetry_ratio,
+                    exclusion_margin=exclusion_margin,
+                )
+                temp_config = config.MetricsConfig(
+                    decorative_span_threshold=decorative_span_threshold,
+                    script_span_threshold=script_span_threshold,
+                    optical_threshold=exclusion_margin * 2.0,
+                )
+                fm.is_decorative_candidate = detect_decorative_standalone(
+                    fm, temp_config
+                )
+                fm.advance_widths = _glyph_advance_widths(
+                    font, UNIWIDTH_SAMPLE_CODEPOINTS
+                )
 
-                    measures.append(fm)
-                except Exception as e:
-                    cs.StatusIndicator("error").add_file(
-                        fp, filename_only=False
-                    ).with_explanation(f"measure error: {e}").emit(console)
-                finally:
-                    try:
-                        if font is not None:
-                            font.close()
-                    except Exception:
-                        pass
-                    progress.advance(task)
-        except KeyboardInterrupt:
-            raise MeasurementInterrupted(measures)
+                measures.append(fm)
+            except Exception as e:
+                cs.StatusIndicator("error").add_file(
+                    fp, filename_only=False
+                ).with_explanation(f"measure error: {e}").emit(console)
+            finally:
+                try:
+                    if font is not None:
+                        font.close()
+                except Exception:
+                    pass
+                progress.advance(task)
 
     return measures

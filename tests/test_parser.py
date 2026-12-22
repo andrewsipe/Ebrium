@@ -56,7 +56,7 @@ class ParserTest(unittest.TestCase):
         self.assertNotIn("--merge", help_text)
         self.assertIn("keeps each file's current span", help_text)
         self.assertIn("--bbox-centered", help_text)
-        self.assertIn("reuse a checkpoint", help_text)
+        self.assertNotIn("checkpoint", help_text)
 
 
 if __name__ == "__main__":

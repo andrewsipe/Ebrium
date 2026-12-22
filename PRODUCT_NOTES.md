@@ -106,8 +106,6 @@ FontCore is vendored (console + collector + sorter + CLI help); no submodule.
 
 ## Known behavior (documented in `--help` notes)
 
-- Even `-n` writes `.metrics_checkpoint.json` in the **current** directory
-  (`probe` reads instances for its report and never writes one)
 - Exit code `2` is used both for “no measurable fonts” and by argparse for bad args
 
 ## Docs site
@@ -124,8 +122,7 @@ Optional: set the repo About “Website” field to the www URL.
 
 ## Deferred
 
-1. Optional: skip checkpoint writes in dry-run / report / probe modes
-2. Tests / fixtures
-3. Optional split of large `planning.py`
-4. Archive or redirect old `FontMetricsNormalizer` GitHub remote when ready
-5. Remove `FontMetricsNormalizer/` from monorepo + PushCore when leaving workspace
+1. Tests / fixtures
+2. Optional split of large `planning.py`
+3. Archive or redirect old `FontMetricsNormalizer` GitHub remote when ready
+4. Remove `FontMetricsNormalizer/` from monorepo + PushCore when leaving workspace

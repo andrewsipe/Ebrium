@@ -339,7 +339,6 @@ def cluster_group_helper(
     for idx, fm in enumerate(group):
         root = find(idx)
         clusters_dict.setdefault(root, []).append(fm)
-        fm.cluster_id = root
 
     core_clusters = [c for c in clusters_dict.values() if len(c) > 1]
     singletons = [c[0] for c in clusters_dict.values() if len(c) == 1]

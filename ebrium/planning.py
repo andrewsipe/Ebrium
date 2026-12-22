@@ -11,7 +11,7 @@ from . import clustering
 from . import config
 from . import font_io
 from . import models
-from .application import _or_old, measured_os2_heights
+from .application import _span, planned_values
 from .review import emit_review, review_notes, stamp_layered_metrics
 
 console = get_console()
@@ -85,8 +85,12 @@ def detect_uniwidth_family(
 
 def compute_family_normalized_extremes(
     measures: list[FontMeasures],
+    axis_ends: bool = False,
 ) -> tuple[float, float]:
-    """Compute family-wide extremes in normalized units (handles mixed UPMs)."""
+    """Compute family-wide extremes in normalized units (handles mixed UPMs).
+
+    ``axis_ends`` also covers what a variable font reaches at the ends of its axes.
+    """
     norm_mins: list[float] = []
     norm_maxs: list[float] = []
 
@@ -95,6 +99,9 @@ def compute_family_normalized_extremes(
             continue
         norm_mins.append(fm.min_y / fm.upm)
         norm_maxs.append(fm.max_y / fm.upm)
+        if axis_ends and fm.pole_min_y is not None and fm.pole_max_y is not None:
+            norm_mins.append(fm.pole_min_y / fm.upm)
+            norm_maxs.append(fm.pole_max_y / fm.upm)
 
     if not norm_mins or not norm_maxs:
         return (-1.0, 1.0)  # Conservative fallback
@@ -469,7 +476,7 @@ def plan_safe_metrics(group: list[FontMeasures], config: MetricsConfig) -> None:
     wastes vertical space. Good for extremely decorative fonts or fonts with
     unexpected outliers (mathematical symbols, dingbats).
     """
-    fam_min, fam_max = compute_family_normalized_extremes(group)
+    fam_min, fam_max = compute_family_normalized_extremes(group, axis_ends=True)
 
     for fm in group:
         upm = fm.upm
@@ -581,57 +588,14 @@ def analyze_family_impact(
         font = None
         try:
             font = _read_ttfont(fm.path)
-            os2 = font.get("OS/2")
-            hhea = font.get("hhea")
-            if not os2:
-                continue
-
-            old_typo_asc = int(getattr(os2, "sTypoAscender", 0) or 0)
-            old_typo_desc = int(getattr(os2, "sTypoDescender", 0) or 0)
-            old_typo_gap = int(getattr(os2, "sTypoLineGap", 0) or 0)
-            old_win_asc = int(getattr(os2, "usWinAscent", 0) or 0)
-            old_win_desc = int(getattr(os2, "usWinDescent", 0) or 0)
-            old_span = old_typo_asc + abs(old_typo_desc)
-
-            old_hhea_asc = int(getattr(hhea, "ascent", 0) or 0) if hhea else 0
-            old_hhea_desc = int(getattr(hhea, "descent", 0) or 0) if hhea else 0
-            old_hhea_gap = int(getattr(hhea, "lineGap", 0) or 0) if hhea else 0
-
-            new_typo_asc = _or_old(fm.target_typo_asc, old_typo_asc)
-            new_typo_desc = _or_old(fm.target_typo_desc, old_typo_desc)
-            new_win_asc = _or_old(fm.target_win_asc, old_win_asc)
-            new_win_desc = _or_old(fm.target_win_desc, old_win_desc)
-            new_span = new_typo_asc + abs(new_typo_desc)
-            new_gap = _or_old(getattr(fm, "target_line_gap", None), old_typo_gap)
-            stored_heights = {
-                "sxHeight": int(getattr(os2, "sxHeight", 0) or 0),
-                "sCapHeight": int(getattr(os2, "sCapHeight", 0) or 0),
-            }
-            height_updates = measured_os2_heights(fm, os2)
-
-            if (
-                old_typo_asc != new_typo_asc
-                or old_typo_desc != new_typo_desc
-                or old_win_asc != new_win_asc
-                or old_win_desc != new_win_desc
-                or old_typo_gap != new_gap
-                or old_hhea_gap != new_gap
-                or old_hhea_asc != new_typo_asc
-                or old_hhea_desc != new_typo_desc
-                or any(
-                    stored_heights[name] != value
-                    for name, value in height_updates.items()
-                )
-            ):
+            old, new = planned_values(fm, font.get("OS/2"), font.get("hhea"))
+            if new != old:
                 has_any_changes = True
 
-            if old_span > 0:
-                span_change_pct = ((new_span - old_span) / float(old_span)) * 100.0
-            else:
-                span_change_pct = 0.0
-
-            typo_change = abs(new_typo_asc - old_typo_asc) + abs(
-                new_typo_desc - old_typo_desc
+            old_span = _span(old)
+            span_change_pct = (_span(new) - old_span) / float(old_span) * 100.0 if old_span > 0 else 0.0
+            typo_change = sum(
+                abs(new[name] - old[name]) for name in ("sTypoAscender", "sTypoDescender") if name in old
             )
             typo_change_pct = (
                 (typo_change / float(fm.upm)) * 100.0 if fm.upm > 0 else 0.0
@@ -657,20 +621,15 @@ def build_plans(
     families: dict[str, list[FontMeasures]],
     config: MetricsConfig,
     verbosity: Verbosity = Verbosity.BRIEF,
-    cached_clusters: Optional[dict[str, dict[str, list[str]]]] = None,
     grouping_mode: str = "family",
     review_sink: Optional[dict[str, list[str]]] = None,
     emit_review_report: bool = True,
-) -> tuple[dict[str, tuple[float, float, float]], dict[str, dict[str, list[str]]]]:
+) -> dict[str, tuple[float, float, float]]:
     """Build normalization plans with optical clustering.
 
-    Returns:
-        Tuple of (family_plans, clusters_cache) where:
-        - family_plans: Dict mapping family name to (fam_min, fam_max, fam_asc)
-        - clusters_cache: Dict mapping family name to cluster assignments
+    Returns family name -> (fam_min, fam_max, fam_asc).
     """
     family_plans = {}
-    clusters_cache: dict[str, dict[str, list[str]]] = {}
     review: dict[str, list[str]] = review_sink if review_sink is not None else {}
 
     def _close(name: str, fonts: list[FontMeasures]) -> None:
@@ -683,14 +642,19 @@ def build_plans(
                         "each file is centered on its bounding box, in the family's span"
                     ).emit(console)
         else:
-            # --span 0 keeps each file's typo ascender and descender.
+            # --span 0 keeps each file's line box. The Win box still has to cover the family's outlines.
+            low, high = compute_family_normalized_extremes(fonts)
             for fm in fonts:
                 fm.target_typo_asc = None
                 fm.target_typo_desc = None
                 fm.span_exceeded_target = False
+                fm.target_win_asc = int(round(max(high, 0) * fm.upm))
+                fm.target_win_desc = int(round(max(-low, 0) * fm.upm))
         gap = float(getattr(config, "line_gap", 0.0) or 0.0)
         for fm in fonts:
             fm.target_line_gap = int(round(gap * fm.upm)) if fm.upm > 0 else 0
+            if config.target_span <= 0 and gap <= 0:
+                fm.target_line_gap = None  # no gap was asked for, so the spacing stays as it is
         review[name] = review_notes(fonts, config)
 
     for fam, group in families.items():
@@ -733,8 +697,7 @@ def build_plans(
             # Outline extremes for the whole family, so nothing clips.
             plan_safe_metrics(group, config)
             family_plans[fam] = (
-                compute_family_normalized_extremes(group)[0],
-                compute_family_normalized_extremes(group)[1],
+                *compute_family_normalized_extremes(group, axis_ends=True),
                 compute_family_normalized_ascender(group, config),
             )
             _close(fam, group)
@@ -781,87 +744,10 @@ def build_plans(
                     f"[field]Family:[/field] '{shown}' — "
                     f"[dim]DEBUG:[/dim] Detecting optical clusters from {len(group)} font(s)"
                 ).emit(console)
-            # Check for cached clusters first
-            family_clusters = None
-            if cached_clusters and fam in cached_clusters:
-                family_clusters = cached_clusters[fam]
-                # Validate cached clusters match current font set
-                cached_paths = set()
-                if family_clusters.get("main_cluster"):
-                    cached_paths.update(family_clusters["main_cluster"])
-                if family_clusters.get("decorative"):
-                    cached_paths.update(family_clusters["decorative"])
-                if family_clusters.get("script"):
-                    cached_paths.update(family_clusters.get("script", []))
-                if family_clusters.get("unicase"):
-                    cached_paths.update(family_clusters["unicase"])
-                current_paths = {fm.path for fm in group}
-
-                if cached_paths == current_paths:
-                    # Reconstruct clusters from cached data
-                    path_to_fm = {fm.path: fm for fm in group}
-                    clusters = []
-                    decorative_outliers = []
-                    script_outliers = []
-                    main_cluster = []
-
-                    # Reconstruct main cluster
-                    if family_clusters.get("main_cluster"):
-                        main_cluster = [
-                            path_to_fm[path]
-                            for path in family_clusters["main_cluster"]
-                            if path in path_to_fm
-                        ]
-                        if main_cluster:
-                            clusters.append(main_cluster)
-
-                    # Reconstruct decorative outliers
-                    if family_clusters.get("decorative"):
-                        decorative_outliers = [
-                            path_to_fm[path]
-                            for path in family_clusters["decorative"]
-                            if path in path_to_fm
-                        ]
-                        for fm in decorative_outliers:
-                            fm.is_decorative_outlier = True
-
-                    # Reconstruct script outliers
-                    if family_clusters.get("script"):
-                        script_outliers = [
-                            path_to_fm[path]
-                            for path in family_clusters["script"]
-                            if path in path_to_fm
-                        ]
-                        for fm in script_outliers:
-                            # is_script is already set during measurement, but confirm/refine here
-                            fm.is_script = True
-
-                    # Reconstruct unicase (already marked in decorative)
-                    if family_clusters.get("unicase"):
-                        for path in family_clusters["unicase"]:
-                            if path in path_to_fm:
-                                path_to_fm[path].is_unicase = True
-                else:
-                    # Paths don't match - invalidate cache and recompute
-                    if verbosity >= Verbosity.DEBUG:
-                        cs.StatusIndicator("info").add_message(
-                            f"Cluster cache invalid for '{shown}' (file set changed) - reclustering"
-                        ).emit(console)
-                    family_clusters = None
-                    main_cluster = []
-                    script_outliers = []
-
-            if not family_clusters:
-                # No valid cache - compute clusters normally
-                clusters, decorative_outliers, script_outliers = (
-                    detect_optical_clusters(group, config.optical_threshold, config)
-                )
-                main_cluster = max(clusters, key=len) if clusters else []
-            else:
-                # Using cached clusters - main_cluster already set during reconstruction
-                no_core_shared = bool(family_clusters.get("no_core"))
-
-            # Report clustering results (main_cluster is now defined in both paths)
+            clusters, decorative_outliers, script_outliers = detect_optical_clusters(
+                group, config.optical_threshold, config
+            )
+            main_cluster = max(clusters, key=len) if clusters else []
 
             # Report font type detection (script, decorative, unicase)
             # These messages indicate which detector identified which fonts
@@ -1328,22 +1214,8 @@ def build_plans(
             else compute_family_normalized_ascender(group, config),
         )
 
-        # Store cluster info for checkpoint (if clustering was performed)
-        if len(group) > 1 and grouping_mode != "conservative":
-            main_cluster = max(clusters, key=len) if clusters else []
-            clusters_cache[fam] = {
-                "main_cluster": [fm.path for fm in main_cluster]
-                if main_cluster
-                else [],
-                "decorative": [fm.path for fm in decorative_outliers],
-                "script": [fm.path for fm in script_outliers],
-                "unicase": [fm.path for fm in group if fm.is_unicase],
-                "is_uniwidth": any(fm.is_uniwidth for fm in group),
-                "no_core": no_core_shared,
-            }
-
         _close(fam, group)
 
     if emit_review_report and verbosity >= Verbosity.BRIEF:
         emit_review(review)
-    return family_plans, clusters_cache
+    return family_plans

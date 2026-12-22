@@ -38,7 +38,6 @@ class FontMeasures:
         self.span_exceeded_target: bool = False
 
         # Clustering results (set during clustering refinement)
-        self.cluster_id: Optional[int] = None
         self.is_decorative_outlier: bool = False  # Confirmed by clustering
         # Layer or swash companion. It keeps the family's line box and may clip.
         self.clip_with_family: bool = False
@@ -55,7 +54,7 @@ class FontMeasures:
         self.target_typo_desc: Optional[int] = None
         self.target_win_asc: Optional[int] = None
         self.target_win_desc: Optional[int] = None
-        self.target_line_gap: int = 0
+        self.target_line_gap: Optional[int] = 0  # None keeps the gaps the file has
 
         # Family context (for status reporting)
         self.family_upm_majority: Optional[int] = None

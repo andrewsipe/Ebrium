@@ -154,13 +154,7 @@
     <p>If the outlines miss a unicase and the name says unicase, the name is the fallback.</p>
 
     <h2>Family name</h2>
-    <p>One family name is one line box. Caption, Display, and Subhead do not split it. A variable font stays with its own family name, separate from the statics. <code>--match</code> is how you pair names that should share a box anyway.</p>
-
-    <h2>Checkpoint</h2>
-    <div class="callout warn">
-      <strong>A cache file is written.</strong> Every measuring run, including <code>-n</code>, writes <code>.metrics_checkpoint.json</code> in the current working directory. <code>probe</code> does not write one.
-    </div>
-    <p>The file caches measurements and clusters. A font is measured again when its size or modification time changes, or when the options or the file list change. <code>-y</code> reuses that cache only while each file still matches.</p>
+    <p>One family name is one line box. A name that adds Caption, Display or Subhead is a separate family. A variable font stays with its own family name, separate from the statics. <code>--match</code> is how you pair names that should share a box anyway.</p>
   </main>
 
   <footer class="site-footer">

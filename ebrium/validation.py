@@ -4,7 +4,7 @@ import sys
 import argparse
 
 import FontCore.core_console_styles as cs
-from FontCore.core_console_styles import get_console
+from FontCore.core_console_styles import _escape_markup, get_console
 
 from . import grouping
 from . import planning
@@ -83,8 +83,7 @@ def report_changes(families, plans, args, forced_groups) -> bool:
         group = families[fam]
         typo_pct, span_pct, num_fonts, has_changes = impacts[fam]
 
-        family_label = f"[bold]{fam}[/bold]"
-        unique_names = set(fm.family_name for fm in group)
+        family_label = f"[bold]{_escape_markup(fam)}[/bold]"
         if forced_groups and any(
             grouping.spec_covers_group(spec, fam) for spec in forced_groups
         ):

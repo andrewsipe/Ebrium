@@ -60,7 +60,7 @@ ebrium -r --match "Family A,Family B" fonts/       # give two family names one s
 ```
 
 - The box is written to the typo and hhea metrics, with a line gap of 0 and `USE_TYPO_METRICS` on (OS/2 version 4 or later). The Windows clipping box (`usWinAscent` and `usWinDescent`) covers the outlines, and for a variable font every end of every axis. `unitsPerEm` is never changed.
-- Style words such as Caption or Display don't split a family.
+- A family name that adds Caption or Display counts as its own family. `--match` joins it to the others.
 - A color font with a color table copies one box across its files.
 - Works with TTF, OTF, WOFF and WOFF2, and TTX files with `--use-ttx`.
 

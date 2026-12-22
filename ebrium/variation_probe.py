@@ -12,11 +12,10 @@ Two questions:
 
 from __future__ import annotations
 
-import csv
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional, TextIO
+from typing import Optional
 from collections.abc import Mapping, Sequence
 
 from fontTools.misc.fixedTools import floatToFixedToFloat
@@ -30,8 +29,6 @@ from fontTools.varLib.varStore import NO_VARIATION_INDEX, VarStoreInstancer
 LINE_BOX_TAGS = ("hasc", "hdsc", "hlgp")
 # Win clipping box. A non-zero range means clipping is already adjusted.
 CLIP_TAGS = ("hcla", "hcld")
-# Measured heights. They follow the outlines; they are not a line-box edit.
-MEASURE_TAGS = ("xhgt", "cpht")
 
 
 def normalized_variation_location(
@@ -201,19 +198,15 @@ class Survey:
 
     clipping: str
     line_box: str
-    axes_line: str = ""
-    line_box_text: str = ""
     clipping_text: str = ""
     upm: int = 0
     overflows: list[PoleOverflow] = field(default_factory=list)
     overflow_lines: list[str] = field(default_factory=list)
-    verbose_lines: list[str] = field(default_factory=list)
     axes: list[tuple[str, float, float, float]] = field(default_factory=list)
     default_top: Optional[int] = None
     default_bottom: Optional[int] = None
     win_above: Optional[int] = None
     win_below: Optional[int] = None
-    mvar_records: Optional[int] = None
 
 
 def _past_default(
@@ -253,52 +246,21 @@ def survey_font(font: TTFont) -> Survey:
         (a.axisTag, float(a.minValue), float(a.defaultValue), float(a.maxValue))
         for a in fvar.axes
     ]
-    axes_line = ", ".join(
-        f"{tag} {lo:g}…{default:g}…{hi:g}" for tag, lo, default, hi in axes
-    )
     samples = axis_pole_user_locations(font)
     ranges: dict[str, tuple[int, int]] = {}
-    unknown: dict[str, str] = {}
     if "MVAR" in font:
-        ranges, unknown = mvar_aggregate_ranges(font, samples)
+        ranges, _unknown = mvar_aggregate_ranges(font, samples)
 
     line_moving = _moving(ranges, LINE_BOX_TAGS)
-    if line_moving:
-        opsz_hit = False
-        for label, user_loc in samples:
-            if not label.startswith("opsz="):
-                continue
-            snap = mvar_delta_map(font, normalized_variation_location(font, user_loc))
-            if any(snap.get(tag, 0) != 0 for tag in LINE_BOX_TAGS):
-                opsz_hit = True
-                break
-        where = "moves on an optical-size pole" if opsz_hit else "moves"
-        line_box = "moves"
-        line_box_text = f"{where} — {_span_text(line_moving)}; leave it"
-    else:
-        line_box = "flat"
-        line_box_text = "flat"
+    line_box = "moves" if line_moving else "flat"
 
     clip_moving = _moving(ranges, CLIP_TAGS)
-    verbose_lines: list[str] = []
-    mvar_records = (
-        len(font["MVAR"].table.ValueRecord) if "MVAR" in font else None
-    )
-    measure_moving = _moving(ranges, MEASURE_TAGS)
-    if measure_moving:
-        verbose_lines.append(f"measured tags: {_span_text(measure_moving)}")
-    if unknown:
-        verbose_lines.append(f"unknown MVAR tags: {len(unknown)}")
-
     os2 = font["OS/2"] if "OS/2" in font else None
     if os2 is None:
         return Survey(
             clipping="unmeasured",
             line_box=line_box,
-            axes_line=axes_line,
-            line_box_text=line_box_text,
             clipping_text="no OS/2 table, so Win ascent and descent cannot be compared",
-            verbose_lines=verbose_lines,
         )
 
     win_asc = int(getattr(os2, "usWinAscent", 0) or 0)
@@ -309,10 +271,7 @@ def survey_font(font: TTFont) -> Survey:
         return Survey(
             clipping="unmeasured",
             line_box=line_box,
-            axes_line=axes_line,
-            line_box_text=line_box_text,
             clipping_text="could not measure the default instance",
-            verbose_lines=verbose_lines,
         )
 
     overflows: list[PoleOverflow] = []
@@ -359,34 +318,18 @@ def survey_font(font: TTFont) -> Survey:
         )
         for item in kept_overflows
     ]
-    if clip_moving and overflows:
-        verbose_lines.append(
-            "Some slider ends stick out, and the clipping box is already set to change with them."
-        )
-    for label, user_loc in samples:
-        if "MVAR" not in font:
-            break
-        snap = mvar_delta_map(font, normalized_variation_location(font, user_loc))
-        nonzero = [f"{tag}={value:+d}" for tag, value in sorted(snap.items()) if value != 0]
-        if nonzero:
-            verbose_lines.append(f"{label}: {', '.join(nonzero)}")
-
     return Survey(
         clipping=clipping,
         line_box=line_box,
-        axes_line=axes_line,
-        line_box_text=line_box_text,
         clipping_text=clipping_text,
         upm=upm,
         overflows=kept_overflows if clipping == "variable-overflow" else [],
         overflow_lines=overflow_lines,
-        verbose_lines=verbose_lines,
         axes=axes,
         default_top=dmax,
         default_bottom=dmin,
         win_above=win_asc,
         win_below=win_desc,
-        mvar_records=mvar_records,
     )
 
 
@@ -456,48 +399,6 @@ def _axis_sentence(tag: str, lo: float, default: float, hi: float) -> str:
     return f"{title} runs from {lo:g} to {hi:g}. The default style sits at {default:g}."
 
 
-def explain_survey(survey: Survey) -> list[str]:
-    """Sentences for -vv. Each number says what it measures."""
-    lines: list[str] = []
-    if survey.clipping == "static":
-        lines.append("This file has no sliders. There is nothing variable to check.")
-        return lines
-    if survey.axes:
-        lines.append("Sliders: " + " ".join(_axis_sentence(*axis) for axis in survey.axes))
-    if survey.line_box == "moves":
-        lines.append(
-            "Line spacing already changes as the sliders move, so that change was left as designed."
-        )
-    elif survey.line_box == "flat":
-        lines.append("Line spacing stays the same wherever the sliders sit.")
-    if survey.mvar_records is None:
-        lines.append(
-            "The font does not store a separate clipping box or line spacing for other slider positions. "
-            "Every position uses the default style's boxes."
-        )
-    elif survey.clipping == "already-varies":
-        lines.append(
-            "The clipping box is already set to grow or shrink as the sliders move, so it was left alone."
-        )
-    else:
-        lines.append(
-            "The font stores other metric adjustments, and none of them move the clipping box."
-        )
-    if survey.default_top is not None and survey.win_above is not None:
-        lines.append(
-            f"At the default style, the outlines reach {survey.default_top} above the baseline "
-            f"and {abs(survey.default_bottom or 0)} below it. "
-            f"The clipping box, which is what keeps letters from being chopped, stops at "
-            f"{survey.win_above} above and {survey.win_below} below."
-        )
-    if survey.overflow_lines:
-        lines.extend(survey.overflow_lines)
-    elif survey.clipping == "no-variable-overflow":
-        lines.append("The ends of the sliders still fit inside that clipping box.")
-    lines.extend(survey.verbose_lines)
-    return lines
-
-
 def _pole_name(label: str) -> str:
     head = label.split("·")[0].strip()
     tag, _, end = head.partition("=")
@@ -527,8 +428,6 @@ def metrics_brief(survey: Survey) -> str:
     """One line of the measurements a type designer can use. No call to action."""
     if survey.clipping == "static":
         return "Not a variable font."
-    if survey.clipping == "error":
-        return survey.clipping_text or "Could not read the font."
     if survey.clipping == "unmeasured" or survey.default_top is None or survey.win_above is None:
         return survey.clipping_text or "Could not measure the font."
     if survey.line_box == "moves":
@@ -554,63 +453,6 @@ def metrics_brief(survey: Survey) -> str:
     return f"Em {survey.upm}. {spacing} {outlines} {box} {ends}"
 
 
-REPORT_COLUMNS = (
-    "path",
-    "em",
-    "sliders",
-    "line_spacing",
-    "outlines",
-    "clipping_box",
-    "slider_ends",
-)
-
-
-def load_survey(path: str) -> Survey:
-    """Open one font and classify it. Does not print."""
-    try:
-        font = TTFont(str(path))
-    except Exception as e:
-        return Survey(clipping="error", line_box="n/a", clipping_text=str(e))
-    try:
-        return survey_font(font)
-    except Exception as e:
-        return Survey(clipping="error", line_box="n/a", clipping_text=str(e))
-    finally:
-        font.close()
-
-
-def report_row(path: str, survey: Survey) -> list[str]:
-    sliders = " ".join(_axis_sentence(*axis) for axis in survey.axes)
-    if survey.line_box == "moves":
-        spacing = "changes with the sliders"
-    elif survey.line_box == "flat":
-        spacing = "stays the same"
-    else:
-        spacing = ""
-    if survey.default_top is None or survey.win_above is None:
-        outlines = ""
-        box = ""
-        ends = survey.clipping_text
-    else:
-        outlines = (
-            f"{_of_em(survey.default_top, survey.upm)} above, "
-            f"{_of_em(survey.default_bottom or 0, survey.upm)} below"
-        )
-        box = (
-            f"{_of_em(survey.win_above, survey.upm)} above, "
-            f"{_of_em(survey.win_below or 0, survey.upm)} below"
-        )
-        if survey.overflows:
-            worst = max(survey.overflows, key=lambda item: max(item.above, item.below))
-            ends = (
-                f"{_pole_name(worst.label)} passes the box by "
-                f"{_percent_text(_hang_percent(worst, survey.upm))} of the em"
-            )
-        else:
-            ends = "stay inside the box"
-    return [path, str(survey.upm or ""), sliders, spacing, outlines, box, ends]
-
-
 def probe_root(source_paths: Sequence[str]) -> Path:
     """Directory a relative report belongs in: the folder that was probed."""
     if not source_paths:
@@ -633,12 +475,3 @@ def report_destination(output: str, source_paths: Sequence[str]) -> str:
     if path.is_absolute():
         return str(path)
     return str(probe_root(source_paths) / path)
-
-
-def open_report(path: str) -> tuple[TextIO, csv.writer]:
-    """Create a tab-separated report and write the header. Caller closes the file."""
-    handle = open(path, "w", newline="", encoding="utf-8")
-    writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
-    writer.writerow(REPORT_COLUMNS)
-    handle.flush()
-    return handle, writer

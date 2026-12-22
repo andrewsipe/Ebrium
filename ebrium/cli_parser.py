@@ -30,9 +30,10 @@ FORMATS_LINE = "TTF, OTF, WOFF, WOFF2 (.ttx with --use-ttx)"
 
 EXIT_CODES = {
     "0": "done (including nothing to change, previews and reports)",
-    "1": "no font files found",
+    "1": "no font files found, or a font could not be read or written",
     "2": "no measurable fonts (also used for invalid arguments)",
     "3": "aborted at the confirmation prompt",
+    "130": "stopped with Ctrl-C",
 }
 
 PROBE_EXIT_CODES = {
@@ -40,13 +41,6 @@ PROBE_EXIT_CODES = {
     "1": "no font files found",
     "2": "invalid arguments",
 }
-
-CHECKPOINT_NOTE = (
-    "Every run, even with -n, writes .metrics_checkpoint.json to the current "
-    "directory. It caches measurements and clusters. A font is measured again "
-    "when its size or modification time changes, or when the options or the "
-    "file list change."
-)
 
 PANEL_ROWS_BASIC = [("Preview only", "-n, --dry-run")]
 PANEL_MESSAGE = (
@@ -70,7 +64,7 @@ def _add_preview_args(g: Any) -> None:
     g.add_argument("-n", "--dry-run", action="store_true", help="preview changes without writing")
     g.add_argument(
         "-y", "--yes", action="store_true",
-        help="reuse a checkpoint whose files are unchanged, and skip the 'Proceed? [y/N]' prompt",
+        help="skip the 'Proceed? [y/N]' prompt",
     )
 
 
@@ -194,7 +188,6 @@ def build_parser() -> argparse.ArgumentParser:
         "A measured descender can still lower a span above 0.",
         "--line-gap adds space between lines, as a percent of the em (default 0). "
         "0 means the box itself is the line spacing. 5 is slightly looser.",
-        CHECKPOINT_NOTE,
     ]
     _add_help(
         g_gen,

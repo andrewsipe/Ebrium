@@ -15,7 +15,7 @@ from typing import Optional
 from collections.abc import Sequence
 
 import FontCore.core_console_styles as cs
-from FontCore.core_console_styles import get_console
+from FontCore.core_console_styles import _escape_markup, get_console
 
 from .config import MetricsConfig
 from .models import FontMeasures
@@ -213,8 +213,8 @@ def emit_review(notes_by_family: dict[str, list[str]]) -> None:
     cs.emit("", console=console)
     for fam, notes in flagged.items():
         indicator = cs.StatusIndicator("info").add_message(
-            f"[field]Review:[/field] '{fam}'"
+            f"[field]Review:[/field] '{_escape_markup(fam)}'"
         )
         for note in notes:
-            indicator.add_item(note, indent_level=1)
+            indicator.add_item(_escape_markup(note), indent_level=1)  # notes can hold filenames
         indicator.emit(console)
